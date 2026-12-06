@@ -186,6 +186,8 @@
         await renderCompanies(app, meta, data);
       }       else if (page === "company") {
         await renderCompany(app);
+      } else if (page === "agencies") {
+        await renderAgencies(app);
       } else if (page === "about") {
         await renderAbout(app);
       } else {
@@ -1113,6 +1115,147 @@
     );
   }
 
+  const AGENCY_SECTORS = [
+    ["finance", "Accounting & finance"],
+    ["data", "Data"],
+    ["hr", "HR"],
+    ["education", "Education"],
+    ["healthcare", "Healthcare"],
+    ["marketing", "Marketing"],
+    ["sales", "Sales"],
+    ["admin", "Admin"],
+    ["entry", "Graduate / entry-level"],
+  ];
+  const AGENCY_SECTOR_LABEL = Object.fromEntries(AGENCY_SECTORS);
+
+  async function renderAgencies(app) {
+    const [meta, data] = await Promise.all([
+      fetchJson("data/meta.json"),
+      fetchJson("data/agencies.json"),
+    ]);
+    const agencies = data.agencies || [];
+    const countries = [];
+    agencies.forEach((agency) => {
+      if (!countries.some((item) => item.code === agency.country)) {
+        countries.push({code: agency.country, name: agency.countryName});
+      }
+    });
+    const params = new URLSearchParams(location.search);
+    const state = {
+      country: params.get("country") || "",
+      sector: params.get("sector") || "",
+    };
+    app.innerHTML = shell(meta, "agencies",
+      "<h1>Verified recruitment agencies</h1>" +
+      "<p class='lede'>Agencies only, and only where an official licence or membership register could be checked. No named recruiters, and no personal phone numbers or email addresses.</p>" +
+      "<div class='note'>" +
+      "<p><strong>A genuine agency does not charge you to find you a job.</strong> In the UK, regulation 5 of the Conduct of Employment Agencies and Employment Businesses Regulations 2003 bans an agency from charging a work-seeker a fee for finding them work or for giving them information about jobs, apart from narrow exceptions written into those regulations.</p>" +
+      "<p>In Nigeria, a private employment agency needs a recruiter’s licence from the Federal Ministry of Labour under section 23 of the Labour Act. The Gulf lists found for this page are domestic-worker registers, and those countries are not included here.</p>" +
+      "<p><strong>Walk away if</strong> someone asks you to pay a fee, buy a starter kit, or pay for a visa or training before you have a job; the only contact is WhatsApp; the email is a personal name or a free webmail address; or the agency is not on the official register.</p>" +
+      "<p>Report a UK agency to the <a href='https://www.gov.uk/government/organisations/employment-agency-standards-inspectorate'>Employment Agency Standards Inspectorate</a> or the <a href='https://www.rec.uk.com/jobseekers/making-a-complaint'>REC complaints process</a>. Report fraud to <a href='https://www.reportfraud.police.uk/'>Report Fraud</a>.</p>" +
+      "</div>" +
+      "<div class='panel'>" +
+      "<p class='filter-label' id='agency-country-label'>Country</p>" +
+      "<div class='chips' role='group' aria-labelledby='agency-country-label' id='agency-countries'>" +
+      "<button type='button' class='chip' data-country=''>All listed</button>" +
+      countries.map((item) => "<button type='button' class='chip' data-country='" + esc(item.code) + "'>" + esc(item.name) + "</button>").join("") +
+      "</div>" +
+      "<p class='filter-label' id='agency-sector-label'>Sector</p>" +
+      "<div class='chips' role='group' aria-labelledby='agency-sector-label' id='agency-sectors'>" +
+      "<button type='button' class='chip' data-sector=''>All sectors</button>" +
+      AGENCY_SECTORS.map(([id, label]) => "<button type='button' class='chip' data-sector='" + id + "'>" + esc(label) + "</button>").join("") +
+      "</div></div>" +
+      "<p id='agency-count' class='muted' aria-live='polite'></p>" +
+      "<div id='agency-list' class='directory'></div>" +
+      "<h2>Countries not listed</h2>" +
+      "<div class='directory'>" + (data.omitted || []).map(omittedCard).join("") + "</div>" +
+      ((data.notes || []).map((note) => "<p class='muted'>" + esc(note) + "</p>").join(""))
+    );
+    const list = document.getElementById("agency-list");
+    const count = document.getElementById("agency-count");
+    function writeParams() {
+      const next = new URLSearchParams();
+      if (state.country) next.set("country", state.country);
+      if (state.sector) next.set("sector", state.sector);
+      const query = next.toString();
+      const url = location.pathname + (query ? "?" + query : "");
+      if (url !== location.pathname + location.search) history.replaceState(null, "", url);
+    }
+    function paint() {
+      document.querySelectorAll("#agency-countries [data-country]").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String((chip.dataset.country || "") === state.country));
+      });
+      document.querySelectorAll("#agency-sectors [data-sector]").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String((chip.dataset.sector || "") === state.sector));
+      });
+      const matched = agencies.filter((agency) => {
+        if (state.country && agency.country !== state.country) return false;
+        if (state.sector && !(agency.sectors || []).includes(state.sector)) return false;
+        return true;
+      });
+      count.textContent = matched.length + (matched.length === 1 ? " agency" : " agencies");
+      list.innerHTML = matched.length
+        ? matched.map(agencyCard).join("")
+        : "<p class='empty panel'>No agencies match these filters.</p>";
+      writeParams();
+    }
+    document.getElementById("agency-countries").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-country]");
+      if (!chip) return;
+      state.country = chip.dataset.country || "";
+      paint();
+    });
+    document.getElementById("agency-sectors").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-sector]");
+      if (!chip) return;
+      state.sector = chip.dataset.sector || "";
+      paint();
+    });
+    paint();
+  }
+
+  function agencyCard(agency) {
+    const sectors = (agency.sectors || []).map((id) => (
+      "<span class='tag'>" + esc(AGENCY_SECTOR_LABEL[id] || id) + "</span>"
+    )).join("");
+    const cities = (agency.cities || []).join(", ");
+    const offices = agency.officeCount
+      ? " <span class='muted'>" + esc(String(agency.officeCount)) + " offices on the register.</span>"
+      : "";
+    const phone = agency.phone
+      ? "<p><strong>Phone</strong> " + esc(agency.phone) + "</p>"
+      : "";
+    const email = agency.email
+      ? "<p><strong>Email</strong> <a href='mailto:" + esc(agency.email) + "'>" + esc(agency.email) + "</a></p>"
+      : "";
+    const register = agency.register || {};
+    return (
+      "<article class='card'>" +
+      "<div class='card-top'><h3><a href='" + esc(safeUrl(agency.website)) + "' rel='noopener' target='_blank'>" + esc(agency.name) + "</a></h3>" +
+      "<span class='badge good' title='Checked against the register named here.'>Licensed</span></div>" +
+      "<p class='meta'>" + esc(agency.countryName || "") + (cities ? " · " + esc(cities) : "") + "</p>" +
+      (agency.legalName ? "<p class='muted'>" + esc(agency.legalName) + "</p>" : "") +
+      (sectors ? "<p class='badges'>" + sectors + "</p>" : "") +
+      (agency.sectorNote ? "<p class='muted'>" + esc(agency.sectorNote) + "</p>" : "") +
+      phone + email +
+      "<p><a href='" + esc(safeUrl(agency.candidateUrl || agency.website)) + "' rel='noopener' target='_blank'>Register or send a CV</a>" +
+      (agency.officesUrl ? " · <a href='" + esc(safeUrl(agency.officesUrl)) + "' rel='noopener' target='_blank'>Offices</a>" : "") +
+      "</p>" +
+      "<p class='muted'>Licensed: " + esc(register.name || "Official register") + ". <a href='" + esc(safeUrl(register.sourceUrl)) + "' rel='noopener' target='_blank'>Register entry</a>" +
+      (register.companiesHouseUrl ? " · <a href='" + esc(safeUrl(register.companiesHouseUrl)) + "' rel='noopener' target='_blank'>Companies House</a> (" + esc(register.companiesHouseStatus || "checked") + ")" : "") +
+      "." + offices + "</p>" +
+      "<p class='muted'>Last verified " + esc(agency.lastVerified || "") + ".</p>" +
+      "</article>"
+    );
+  }
+
+  function omittedCard(item) {
+    const link = item.url
+      ? " <a href='" + esc(safeUrl(item.url)) + "' rel='noopener' target='_blank'>Official register</a>"
+      : "";
+    return "<article class='card'><h3>" + esc(item.name) + "</h3><p>" + esc(item.reason) + link + "</p></article>";
+  }
+
   async function renderAbout(app) {
     const meta = await fetchJson("data/meta.json");
     app.innerHTML = shell(meta, "about",
@@ -1121,6 +1264,7 @@
       "<h2>Where the jobs come from</h2>" +
       "<p>Each role is badged <strong>Official</strong>, <strong>Employer direct</strong>, or <strong>Trusted board</strong>. Official means a government portal that publishes a feed we are allowed to reuse. Employer direct means the employer’s own career site, and only for a short list of established organisations. A trusted board has to be well known, established, and moderated, with a real company behind it. That is We Work Remotely (not its programming-only feed) and Reed, the UK board, when a key is set. The entry-level pages use official and employer roles, plus those two boards.</p>" +
       "<p>Remotive, Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied. Remotive is a real board, but it is smaller and not well known in these countries. The others are weakly moderated or they republish other sites’ ads. Crypto and niche developer companies are not copied either. Their names can still appear as links in the directory. Apply buttons open the original posting. Careerjet’s publisher terms do not allow a separate job database, so it is not used.</p>" +
+      "<p>Verified recruitment agencies are a separate list. An agency is included only when it is on an official register. The page does not name individual recruiters or publish personal contact details. <a href='" + esc(href("agencies/")) + "'>Verified recruitment agencies</a>.</p>" +
       "<h2>Visa sponsorship</h2>" +
       "<p><strong>Licensed UK sponsor</strong> means the employer’s name matches the <a href='https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers'>Home Office Register of Licensed Sponsors</a> (Worker and Temporary Worker), published under the Open Government Licence. The match is the full name after removing words such as Ltd and Limited, or a single-word brand plus Bank, Payments, Technologies, Services, Airways, or University. A shared word inside a longer name is not enough. A match does not mean this particular role comes with a certificate of sponsorship.</p>" +
       "<p><strong>Sponsors visas</strong> means the posting itself says sponsorship is available, for example “visa sponsorship”, “Skilled Worker visa”, or “relocation and visa support”.</p>" +

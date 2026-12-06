@@ -1,0 +1,174 @@
+{
+  "verifiedOn": "2026-12-06",
+  "notes": [
+    "Robert Walters returned no results in the REC member directory on 6 December 2026, so it is not listed."
+  ],
+  "agencies": [
+    {
+      "id": "hays-gb",
+      "name": "Hays",
+      "legalName": "Hays Specialist Recruitment Limited",
+      "country": "gb",
+      "countryName": "United Kingdom",
+      "cities": ["London", "Birmingham", "Manchester", "Leeds", "Bristol", "Cardiff", "Edinburgh", "Glasgow", "Belfast"],
+      "officeCount": 88,
+      "sectors": ["finance", "hr", "education"],
+      "website": "https://www.hays.co.uk/",
+      "officesUrl": "https://www.hays.co.uk/contact/offices-near-me",
+      "candidateUrl": "https://www.hays.co.uk/account/send-cv",
+      "phone": "",
+      "email": "",
+      "register": {
+        "name": "REC member directory",
+        "sourceUrl": "https://www.rec.uk.com/api/members-directory?q=Hays&sector=All%20sectors&placementType=all&sortBy=A%20-%20Z&page=1",
+        "companiesHouseUrl": "https://find-and-update.company-information.service.gov.uk/company/00975677",
+        "companiesHouseStatus": "Active"
+      },
+      "lastVerified": "2026-12-06"
+    },
+    {
+      "id": "michael-page-gb",
+      "name": "Michael Page",
+      "legalName": "Michael Page International Recruitment Limited",
+      "country": "gb",
+      "countryName": "United Kingdom",
+      "cities": ["Addlestone"],
+      "officeCount": 1,
+      "sectors": ["finance", "hr", "healthcare", "marketing", "sales"],
+      "website": "https://www.michaelpage.co.uk/",
+      "officesUrl": "https://www.michaelpage.co.uk/contact-us",
+      "candidateUrl": "https://www.michaelpage.co.uk/submit-your-cv",
+      "phone": "",
+      "email": "",
+      "register": {
+        "name": "REC member directory",
+        "sourceUrl": "https://www.rec.uk.com/jobseekers/member-directory/michael-page-international-recruitment-ltd-addlestone",
+        "companiesHouseUrl": "https://find-and-update.company-information.service.gov.uk/company/04130921",
+        "companiesHouseStatus": "Active"
+      },
+      "lastVerified": "2026-12-06"
+    },
+    {
+      "id": "reed-gb",
+      "name": "Reed",
+      "legalName": "Reed Specialist Recruitment Limited",
+      "country": "gb",
+      "countryName": "United Kingdom",
+      "cities": ["London", "Birmingham", "Manchester", "Leeds", "Bristol", "Cardiff", "Edinburgh", "Glasgow", "Belfast"],
+      "officeCount": 70,
+      "sectors": ["finance", "admin", "hr", "marketing", "sales", "healthcare", "education"],
+      "website": "https://www.reed.com/",
+      "officesUrl": "https://www.reed.com/contact",
+      "candidateUrl": "https://www.reed.com/candidates/get-in-touch",
+      "phone": "",
+      "email": "service.excellence@reed.com",
+      "register": {
+        "name": "REC member directory",
+        "sourceUrl": "https://www.rec.uk.com/api/members-directory?q=Reed&sector=All%20sectors&placementType=all&sortBy=A%20-%20Z&page=1",
+        "companiesHouseUrl": "https://find-and-update.company-information.service.gov.uk/company/06903140",
+        "companiesHouseStatus": "Active"
+      },
+      "lastVerified": "2026-12-06"
+    },
+    {
+      "id": "randstad-gb",
+      "name": "Randstad",
+      "legalName": "Randstad Solutions Limited",
+      "country": "gb",
+      "countryName": "United Kingdom",
+      "cities": ["London", "Birmingham", "Manchester", "Leeds", "Bristol", "Cardiff", "Glasgow", "Newcastle"],
+      "officeCount": 23,
+      "sectors": ["finance", "hr", "education", "healthcare", "marketing", "sales", "admin", "entry"],
+      "website": "https://www.randstad.co.uk/",
+      "officesUrl": "https://www.randstad.co.uk/our-offices/",
+      "candidateUrl": "https://www.randstad.co.uk/job-seeker/register-your-cv/",
+      "phone": "",
+      "email": "",
+      "register": {
+        "name": "REC member directory",
+        "sourceUrl": "https://www.rec.uk.com/api/members-directory?q=Randstad&sector=All%20sectors&placementType=all&sortBy=A%20-%20Z&page=1",
+        "companiesHouseUrl": "https://find-and-update.company-information.service.gov.uk/company/02389033",
+        "companiesHouseStatus": "Active"
+      },
+      "lastVerified": "2026-12-06"
+    },
+    {
+      "id": "adecco-gb",
+      "name": "Adecco",
+      "legalName": "Adecco UK Limited",
+      "country": "gb",
+      "countryName": "United Kingdom",
+      "cities": ["London", "Birmingham", "Manchester", "Leeds", "Bristol", "Glasgow", "Belfast"],
+      "officeCount": 62,
+      "sectors": [],
+      "sectorNote": "The UK site lists specialist offices for engineering, life sciences, the public sector and technology.",
+      "website": "https://www.adecco.com/en-gb",
+      "officesUrl": "https://www.adecco.com/en-gb/our-locations/specialist-offices",
+      "candidateUrl": "https://www.adecco.com/en-gb/candidates",
+      "phone": "",
+      "email": "generalenquiries@adecco.co.uk",
+      "register": {
+        "name": "REC member directory",
+        "sourceUrl": "https://www.rec.uk.com/api/members-directory?q=Adecco&sector=All%20sectors&placementType=all&sortBy=A%20-%20Z&page=1",
+        "companiesHouseUrl": "https://find-and-update.company-information.service.gov.uk/company/00593232",
+        "companiesHouseStatus": "Active"
+      },
+      "lastVerified": "2026-12-06"
+    },
+    {
+      "id": "manpower-gb",
+      "name": "Manpower",
+      "legalName": "Manpower UK Limited",
+      "country": "gb",
+      "countryName": "United Kingdom",
+      "cities": ["London", "Birmingham", "Manchester", "Leeds", "Bristol", "Edinburgh", "Belfast"],
+      "officeCount": 27,
+      "sectors": [],
+      "sectorNote": "Specialisms are on the Manpower site. The pages checked did not name the sectors used by the filter.",
+      "website": "https://www.manpower.co.uk/",
+      "officesUrl": "https://www.manpower.co.uk/en/about-us/contact-us",
+      "candidateUrl": "https://www.manpower.co.uk/en/for-candidates",
+      "phone": "",
+      "email": "",
+      "register": {
+        "name": "REC member directory",
+        "sourceUrl": "https://www.rec.uk.com/api/members-directory?q=Manpower&sector=All%20sectors&placementType=all&sortBy=A%20-%20Z&page=1",
+        "companiesHouseUrl": "https://find-and-update.company-information.service.gov.uk/company/03841918",
+        "companiesHouseStatus": "Active"
+      },
+      "lastVerified": "2026-12-06"
+    }
+  ],
+  "omitted": [
+    {
+      "code": "ae",
+      "name": "United Arab Emirates",
+      "url": "https://www.mohre.gov.ae/en/services/approved-services-centers-new1/domestic-workers-services-centers",
+      "reason": "The public MOHRE list is the approved domestic-worker service centres (Tadbeer). It is not a list of professional recruitment firms, so Hays, Michael Page and similar agencies could not be checked against it."
+    },
+    {
+      "code": "sa",
+      "name": "Saudi Arabia",
+      "url": "https://musaned.gov.sa/en/marketplace",
+      "reason": "HRSD publishes licensed recruitment offices on Musaned. That list is for domestic-worker recruitment and did not yield a stable match to a professional agency plus that agency's own website."
+    },
+    {
+      "code": "qa",
+      "name": "Qatar",
+      "url": "https://www.mol.gov.qa/admin/Publications/List%20of%20Registered%20Recruitment%20Agencies.pdf",
+      "reason": "The Ministry of Labour publishes a PDF of registered recruitment agencies, aimed at domestic-worker recruitment. The well-known professional firms are not on the indexed list, and no office was copied without a check of its own website."
+    },
+    {
+      "code": "kw",
+      "name": "Kuwait",
+      "url": "https://www.manpower.gov.kw/",
+      "reason": "PAM does not publish a downloadable public list that could be checked. A licence is confirmed one office at a time on manpower.gov.kw or in the Sahel app."
+    },
+    {
+      "code": "ng",
+      "name": "Nigeria",
+      "url": "https://nelex.gov.ng/registered-private-employment-agencies",
+      "reason": "The Federal Ministry of Labour lists licensed private employment agencies on NELEX. Hays, Michael Page, Reed, Randstad, Adecco and Manpower were not on the pages that could be checked, so no agency was added from an unverified name."
+    }
+  ]
+}

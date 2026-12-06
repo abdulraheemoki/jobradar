@@ -126,6 +126,7 @@ def _nav(root: str, slug: str) -> str:
 <a href="{root}entry-level/{slug}/"{current("entry")}>Entry level</a>
 <a href="{root}jobs/">All jobs</a>
 <a href="{root}companies/">Companies</a>
+<a href="{root}agencies/">Agencies</a>
 <a href="{root}#directory">Directory</a>
 <a href="{root}about/">How it works</a>
 </nav>"""

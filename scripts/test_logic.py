@@ -551,5 +551,67 @@ class PagesOriginTests(unittest.TestCase):
         self.assertNotIn("remote-work-hub", text)
 
 
+class AgencyDirectoryTests(unittest.TestCase):
+    GENERIC_LOCAL = {
+        "info",
+        "hello",
+        "enquiries",
+        "enquiry",
+        "contact",
+        "careers",
+        "recruitment",
+        "candidates",
+        "jobs",
+        "generalenquiries",
+        "service.excellence",
+    }
+    FREE_MAIL = ("gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "aol.com", "live.com")
+
+    def setUp(self):
+        import json
+
+        path = Path(__file__).resolve().parents[1] / "site" / "data" / "agencies.json"
+        self.data = json.loads(path.read_text(encoding="utf-8"))
+
+    def test_every_agency_cites_a_register_and_has_no_personal_contacts(self):
+        import re
+
+        agencies = self.data["agencies"]
+        self.assertGreaterEqual(len(agencies), 1)
+        mobile = re.compile(r"^(?:\+44\s?7|07)")
+        for agency in agencies:
+            register = agency.get("register") or {}
+            source = register.get("sourceUrl") or ""
+            self.assertTrue(source.startswith("https://"), agency["id"])
+            if agency["country"] == "gb":
+                house = register.get("companiesHouseUrl") or ""
+                self.assertTrue(house.startswith("https://find-and-update.company-information.service.gov.uk/company/"), agency["id"])
+                self.assertEqual(register.get("companiesHouseStatus"), "Active")
+            email = (agency.get("email") or "").strip()
+            if email:
+                local, _, domain = email.partition("@")
+                self.assertIn(local.lower(), self.GENERIC_LOCAL, agency["id"])
+                self.assertNotIn(domain.lower(), self.FREE_MAIL, agency["id"])
+                self.assertNotRegex(local, r"^[A-Z][a-z]+[._][A-Z][a-z]+$")
+            phone = (agency.get("phone") or "").strip()
+            self.assertFalse(mobile.match(phone.replace(" ", "")), agency["id"])
+            blob = " ".join([
+                agency.get("phone") or "",
+                agency.get("email") or "",
+                agency.get("website") or "",
+                agency.get("candidateUrl") or "",
+                agency.get("officesUrl") or "",
+            ])
+            self.assertNotIn("@gmail.", blob.lower())
+            self.assertNotRegex(blob, r"\b(?:Mr|Mrs|Ms|Miss)\s+[A-Z][a-z]+")
+
+    def test_countries_without_a_usable_match_are_named(self):
+        omitted = {item["code"] for item in self.data["omitted"]}
+        self.assertTrue({"ae", "sa", "qa", "kw", "ng"} <= omitted)
+        for item in self.data["omitted"]:
+            self.assertTrue(item["reason"])
+            self.assertTrue(item["url"].startswith("https://"))
+
+
 if __name__ == "__main__":
     unittest.main()

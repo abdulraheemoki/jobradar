@@ -36,6 +36,7 @@ PAGES = [
     ("others/index.html", "section", "others", "Others", 1),
     ("country-boards/index.html", "section", "country-boards", "Country job boards", 1),
     ("government/index.html", "section", "government-portals", "Government & official portals", 1),
+    ("agencies/index.html", "agencies", None, "Verified recruitment agencies", 1),
     ("about/index.html", "about", None, "How this works", 1),
     ("s/index.html", "section", None, "Directory", 1),
 ]
@@ -64,6 +65,7 @@ SITEMAP_PATHS = [
     "others/",
     "country-boards/",
     "government/",
+    "agencies/",
     "about/",
     "entry-level/uk/",
     "entry-level/nigeria/",
@@ -108,6 +110,7 @@ def write_pages(site: Path) -> None:
             "jobs": "Live jobs",
             "companies": "Companies",
             "company": "Company",
+            "agencies": "Verified recruitment agencies",
         }.get(page, title)
         page_path = "" if relative == "index.html" else str(Path(relative).parent).replace("\\", "/") + "/"
         social = (
@@ -152,6 +155,7 @@ def write_pages(site: Path) -> None:
 <a href="{root}entry-level/uk/"{current("entry")}>Entry level</a>
 <a href="{root}jobs/"{current("jobs")}>All jobs</a>
 <a href="{root}companies/"{current("companies")}>Companies</a>
+<a href="{root}agencies/"{current("agencies")}>Agencies</a>
 <a href="{root}#directory">Directory</a>
 <a href="{root}about/"{current("about")}>How it works</a>
 </nav>
