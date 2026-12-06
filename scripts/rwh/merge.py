@@ -81,6 +81,7 @@ def _merge(group: list[dict], key: str) -> dict:
     posted = max((job.get("postedAt") or "" for job in group), default="") or None
     snippet = next((job.get("snippet") for job in group if job.get("snippet")), "")
     salary = next((job.get("salary") for job in group if job.get("salary")), None)
+    level = _pick_level(group)
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
     return {
         "id": f"j{digest}",
@@ -91,10 +92,34 @@ def _merge(group: list[dict], key: str) -> dict:
         "location": location,
         "regions": regions,
         "category": category,
+        "level": level,
         "snippet": snippet,
         "salary": salary,
         "sources": sources,
     }
+
+
+def _pick_level(group: list[dict]) -> str:
+    origin_rank = {"source": 3, "title": 2, "years": 1, "none": 0}
+    level_rank = {
+        "unspecified": 0,
+        "internship": 1,
+        "entry": 2,
+        "junior": 3,
+        "mid": 4,
+        "senior": 5,
+        "lead": 6,
+    }
+    best = ("unspecified", "none")
+    for job in group:
+        level = job.get("level") or "unspecified"
+        origin = job.get("levelFrom") or "none"
+        if (origin_rank.get(origin, 0), level_rank.get(level, 0)) > (
+            origin_rank.get(best[1], 0),
+            level_rank.get(best[0], 0),
+        ):
+            best = (level, origin)
+    return best[0]
 
 
 def attach_companies(jobs: list[dict], companies: list[dict]) -> None:

@@ -283,3 +283,158 @@ def salary_text(minimum, maximum, currency: str | None, period: str | None = Non
         elif "month" in short:
             text += " / month"
     return text
+
+
+LEVELS = [
+    ("internship", "Internship"),
+    ("entry", "Entry level / Graduate"),
+    ("junior", "Junior"),
+    ("mid", "Mid-level"),
+    ("senior", "Senior"),
+    ("lead", "Lead / Manager & above"),
+    ("unspecified", "Not specified"),
+]
+
+LEVEL_LABELS = dict(LEVELS)
+
+# Feed values such as "Any" are not a seniority signal.
+_FEED_EMPTY = {
+    "any",
+    "all",
+    "all levels",
+    "not specified",
+    "unspecified",
+    "none",
+    "n/a",
+    "na",
+    "unknown",
+}
+
+
+def classify_level(title: str, body: str = "", source: str = "") -> tuple[str, str]:
+    """Return (level id, where it came from).
+
+    A clear level word in the title wins, because that is the wording on the
+    card. A feed seniority field is used when the title is silent. Years of
+    experience are used only when neither of those is present.
+    """
+    titled = _level_from_title(title or "")
+    if titled:
+        return titled, "title"
+    sourced = _level_from_feed(source)
+    if sourced:
+        return sourced, "source"
+    years = _level_from_years(f"{title or ''}\n{body or ''}")
+    if years:
+        return years, "years"
+    return "unspecified", "none"
+
+
+def _level_from_feed(value: str) -> str | None:
+    text = re.sub(r"\s+", " ", str(value or "").strip().lower())
+    if not text or text in _FEED_EMPTY:
+        return None
+    if re.search(r"\bintern", text):
+        return "internship"
+    if re.search(r"\b(director|vice president|\bvp\b|\bsvp\b|\bevp\b|executive|principal|chief|c-level|cxo|head)\b", text):
+        return "lead"
+    if re.search(r"\b(manager|management|lead)\b", text):
+        return "lead"
+    if re.search(r"\b(senior|sr\.?)\b", text):
+        return "senior"
+    if re.search(r"\b(mid[- ]?level|mid|intermediate)\b", text):
+        return "mid"
+    if re.search(r"\b(junior|jr\.?)\b", text):
+        return "junior"
+    if re.search(r"\b(entry|graduate|trainee|apprentice|associate)\b", text):
+        return "entry"
+    return None
+
+
+def _level_from_title(title: str) -> str | None:
+    text = f" {(title or '').lower()} "
+    if re.search(r"\binterns?\b|\binternship\b", text):
+        return "internship"
+    if re.search(
+        r"\b(director|vice president|\bvp\b|\bsvp\b|\bevp\b|chief|cto|ceo|cmo|cfo|chro|cpo|coo|principal|distinguished|fellow)\b",
+        text,
+    ):
+        return "lead"
+    if re.search(r"\bhead of\b|\bdepartment head\b|\bteam head\b|\bgeneral counsel\b|\b(senior|general|sr\.?)\s+manager\b", text):
+        return "lead"
+    if re.search(r"\bassistant\s+(controller|director|vice president|\bvp\b|general counsel|general manager)\b", text):
+        return "lead"
+    if re.search(r"\b(tech|team|engineering|product|design|people|marketing|sales|data) lead\b", text):
+        return "lead"
+    if re.search(r"\bleader\b", text) and not re.search(r"\bthought leader\b", text):
+        return "lead"
+    if re.search(r"\blead\b", text) and not re.search(r"\blead (gen|generation|qualification|qualifying)\b", text):
+        if re.search(r"^\s*lead\b", title or "", re.I) or re.search(r"\blead\s*$", title or "", re.I):
+            return "lead"
+    if not re.search(r"\bstaffing\b", text) and (
+        re.search(r"\bstaff (engineer|designer|scientist|researcher|product|software|data)\b", text)
+        or re.match(r"\s*staff\b", text)
+    ):
+        return "lead"
+    if re.search(r"\b(senior|sr\.?)\b|\biii\b|\blevel\s*(iii|3|4)\b|\bic\s*[45]\b", text):
+        return "senior"
+    if re.search(r"\b(mid[- ]level|intermediate)\b|\bii\b|\blevel\s*(ii|2)\b|\bic\s*3\b", text):
+        return "mid"
+    if re.search(r"\b(junior|jr\.?)\b|\bic\s*2\b", text):
+        return "junior"
+    if re.search(
+        r"\b(entry[- ]level|new grad|recent graduate|graduate scheme|graduate programme|graduate program|trainee|apprentice|early career)\b",
+        text,
+    ):
+        return "entry"
+    if re.search(r"^\s*graduate\b", title or "", re.I) or re.search(r"\bgraduate\s*$", title or "", re.I):
+        return "entry"
+    if re.search(r"\bassociate\b", text) and not re.search(r"\bgeneral counsel\b", text):
+        return "entry"
+    if re.search(r"(?:^|\s)assistant(?:\s|$)", title or "", re.I) and not re.search(
+        r"\b(executive|virtual|personal|ai) assistant\b", text
+    ):
+        return "entry"
+    if re.search(r"\b(level\s*1|\bic\s*1)\b", text) or re.search(r"(?<=[\s,])I\b", title or ""):
+        return "entry"
+    return None
+
+
+def _level_from_years(text: str) -> str | None:
+    cleaned = re.sub(
+        r"\b(?:for|past|last|over the (?:past|last)?)\s+\d{1,2}\s*\+?\s*years?\b",
+        " ",
+        text or "",
+        flags=re.I,
+    )
+    if re.search(r"\b(no prior experience|no experience required|without experience)\b", cleaned, re.I):
+        return "entry"
+    under = re.search(r"\b(?:under|less than|fewer than)\s*(\d{1,2})\s*years?\b", cleaned, re.I)
+    if under and int(under.group(1)) <= 2:
+        return "entry"
+    numbers: list[int] = []
+    for match in re.finditer(r"\b(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*\+?\s*years?\b", cleaned, re.I):
+        numbers.append(int(match.group(1)))
+    for match in re.finditer(r"\b(\d{1,2})\s*\+\s*years?\b", cleaned, re.I):
+        numbers.append(int(match.group(1)))
+    for match in re.finditer(
+        r"\b(?:at least|minimum(?: of)?|min\.?)\s*(\d{1,2})\s*\+?\s*years?\b|\b(\d{1,2})\s*\+?\s*years?(?:'s|’s)?\s+(?:of\s+)?(?:relevant\s+|professional\s+|work\s+)?experience\b",
+        cleaned,
+        re.I,
+    ):
+        raw = match.group(1) or match.group(2)
+        if raw:
+            numbers.append(int(raw))
+    if not numbers:
+        return None
+    return _years_to_level(min(numbers))
+
+
+def _years_to_level(years: int) -> str:
+    if years <= 1:
+        return "entry"
+    if years == 2:
+        return "junior"
+    if years <= 4:
+        return "mid"
+    return "senior"

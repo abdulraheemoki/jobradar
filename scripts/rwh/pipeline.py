@@ -277,6 +277,7 @@ def slim_company_job(job: dict) -> dict:
         "location": job.get("location"),
         "regions": job.get("regions") or [],
         "category": job.get("category") or "other",
+        "level": job.get("level") or "unspecified",
         "workplace": job.get("workplace") or "unspecified",
         "provider": job.get("provider"),
     }
@@ -296,6 +297,7 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "location": job.get("location"),
                 "regions": job.get("regions") or [],
                 "category": job.get("category") or "other",
+                "level": job.get("level") or "unspecified",
                 "snippet": job.get("snippet") or "",
                 "salary": job.get("salary"),
                 "sources": job.get("sources") or [],

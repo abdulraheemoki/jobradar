@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from rwh.classify import classify, regions_from_text
+from rwh.classify import classify, classify_level, regions_from_text
 from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
 
@@ -107,6 +107,51 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(regions_from_text(""), ["Unspecified"])
         self.assertIn("Europe", regions_from_text("Berlin, Germany"))
         self.assertIn("United States", regions_from_text("San Francisco, CA"))
+
+
+class LevelTests(unittest.TestCase):
+    def level(self, title, body="", source=""):
+        return classify_level(title, body, source)[0]
+
+    def test_title_signals(self):
+        self.assertEqual(self.level("Marketing Intern"), "internship")
+        self.assertEqual(self.level("Graduate Marketing Executive"), "entry")
+        self.assertEqual(self.level("Junior Designer"), "junior")
+        self.assertEqual(self.level("Software Engineer II"), "mid")
+        self.assertEqual(self.level("Sr. Data Analyst"), "senior")
+        self.assertEqual(self.level("Head of People"), "lead")
+        self.assertEqual(self.level("Marketing Manager"), "unspecified")
+        self.assertEqual(self.level("Engineering Manager"), "unspecified")
+        self.assertEqual(self.level("Lead Generation Specialist"), "unspecified")
+        self.assertEqual(self.level("Marketing Lead"), "lead")
+        self.assertEqual(self.level("Materials Leader"), "lead")
+        self.assertEqual(self.level("Executive Assistant"), "unspecified")
+        self.assertEqual(self.level("Sales Assistant"), "entry")
+        self.assertEqual(self.level("Associate Director"), "lead")
+        self.assertEqual(self.level("Associate General Counsel"), "lead")
+        self.assertEqual(self.level("Assistant Controller"), "lead")
+        self.assertEqual(self.level("Sr. Manager, Revenue Operations"), "lead")
+        self.assertEqual(self.level("Senior Product Manager"), "senior")
+        self.assertEqual(self.level("Channel Account Manager I, Service Providers"), "entry")
+        self.assertEqual(self.level("Mid-Market Account Executive UK&I"), "unspecified")
+        self.assertEqual(self.level("QA Testers Wanted to Jump on an AI Assistant project"), "unspecified")
+        self.assertEqual(self.level("Internal Communications Specialist"), "unspecified")
+
+    def test_years_and_source_field(self):
+        self.assertEqual(self.level("Software Engineer", "We need 5+ years of experience"), "senior")
+        self.assertEqual(self.level("Software Engineer", "0-2 years of experience"), "entry")
+        self.assertEqual(self.level("Software Engineer", "3-5 years experience"), "mid")
+        self.assertEqual(self.level("People Partner", "We've been remote for 10 years"), "unspecified")
+        self.assertEqual(self.level("Software Engineer", "", "Senior"), "senior")
+        self.assertEqual(self.level("Software Engineer", "", "Any"), "unspecified")
+        self.assertEqual(self.level("Junior Full Stack Developer", "", "Entry"), "junior")
+        self.assertEqual(self.level("Lead Cloud Infrastructure Engineer", "", "Senior"), "lead")
+        self.assertEqual(self.level("Staff Software Engineer", "", "Senior"), "lead")
+        self.assertEqual(self.level("Account Executive", "", "Director"), "lead")
+        self.assertEqual(self.level("VP, Brand, Content and Community", "", "Executive"), "lead")
+        self.assertEqual(self.level("Engineer", "", "Mid-level"), "mid")
+        self.assertEqual(self.level("Engineer", "", "Internship"), "internship")
+        self.assertEqual(self.level("Senior Engineer", "0-2 years"), "senior")
 
 
 class DedupeTests(unittest.TestCase):
