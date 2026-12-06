@@ -10,11 +10,35 @@
 <link rel="stylesheet" href="../assets/styles.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Source+Sans+3:wght@400;600;700&display=swap"></noscript>
 </head>
 <body data-page="section">
 <a class="skip" href="#content">Skip to content</a>
-<div id="app"><p class="loading">Loading Remote Work Hub…</p></div>
+<header class="site-header">
+<div class="wrap bar">
+<a class="brand" href="../">Remote <span>Work Hub</span></a>
+<p class="updated">Updated <time data-updated>…</time></p>
+</div>
+<nav class="wrap nav" aria-label="Primary">
+<a href="../">Home</a>
+<a href="../jobs/">Jobs</a>
+<a href="../companies/">Companies</a>
+<a href="../#directory">Directory</a>
+</nav>
+</header>
+<main id="content" class="page"><div class="wrap" id="app">
+<h1>Directory</h1>
+<div class="skeleton" aria-busy="true" aria-label="Loading">
+<span class="sk sk-line"></span>
+<span class="sk sk-card"></span>
+<span class="sk sk-card"></span>
+</div>
+</div></main>
+<footer class="site-footer"><div class="wrap">
+<p>Job listings stay on their original sites. The directory is from <a href="https://github.com/lukasz-madon/awesome-remote-job">awesome-remote-job</a> (CC0).</p>
+<p>Last updated <time data-updated>…</time>.</p>
+</div></footer>
 <noscript><p class="noscript">Turn on JavaScript to browse the jobs and directory. The site is static and needs no account.</p></noscript>
 <script src="../assets/app.js" defer></script>
 </body>

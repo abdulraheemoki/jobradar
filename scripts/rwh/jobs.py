@@ -7,7 +7,16 @@ import xml.etree.ElementTree as ET
 from typing import Callable
 from urllib.parse import quote
 
-from rwh.classify import classify, classify_level, regions_from_text, salary_text, snippet, to_iso
+from rwh.classify import (
+    classify,
+    classify_level,
+    clean_location,
+    clean_salary,
+    regions_from_text,
+    salary_text,
+    snippet,
+    to_iso,
+)
 from rwh.http_client import PoliteClient, as_text
 
 SourceFetcher = Callable[[PoliteClient], tuple[list[dict], str | None]]
@@ -410,7 +419,7 @@ def directory_skips(sections: list[dict]) -> list[dict]:
 
 
 def _job(title, company, url, posted, location, text, summary, salary, source_level="") -> dict:
-    location = (location or "").strip()
+    location = clean_location(location)
     clean_title = " ".join((title or "").split())
     level, level_from = classify_level(clean_title, summary or "", source_level or "")
     return {
@@ -424,7 +433,7 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
         "level": level,
         "levelFrom": level_from,
         "snippet": snippet(summary or ""),
-        "salary": salary if isinstance(salary, str) and salary.strip() else None,
+        "salary": clean_salary(salary),
         "workplace": "remote",
     }
 

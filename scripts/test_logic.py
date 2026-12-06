@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from rwh.classify import classify, classify_level, regions_from_text
+from rwh.classify import classify, classify_level, clean_location, clean_salary, regions_from_text, salary_text
 from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
 
@@ -107,6 +107,19 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(regions_from_text(""), ["Unspecified"])
         self.assertIn("Europe", regions_from_text("Berlin, Germany"))
         self.assertIn("United States", regions_from_text("San Francisco, CA"))
+
+
+class CleanupTests(unittest.TestCase):
+    def test_location_and_salary(self):
+        self.assertEqual(clean_location("United Kingdom, 0"), "United Kingdom")
+        self.assertEqual(clean_location("Spain, 0, 1"), "Spain")
+        self.assertEqual(clean_location("Canada, United States, -10, -9, 5.5"), "Canada, United States")
+        self.assertEqual(clean_location("Anywhere in the World"), "Anywhere in the World")
+        self.assertIsNone(clean_salary("$0 / year"))
+        self.assertIsNone(clean_salary("£0"))
+        self.assertIsNone(salary_text(0, 0, "USD", "year"))
+        self.assertEqual(clean_salary("$70 / hour"), "$70 / hour")
+        self.assertEqual(salary_text(70000, 90000, "USD", "year"), "$70k–$90k / year")
 
 
 class LevelTests(unittest.TestCase):
