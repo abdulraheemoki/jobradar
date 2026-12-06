@@ -24,9 +24,9 @@ Live roles are copied only from three kinds of source. Each card is badged **Off
 
 - **Official.** A government or public-sector portal, and only when it publishes a vacancy feed whose terms allow reuse. The portals that do not are listed on Government & official portals, with how to apply.
 - **Employer direct.** The employer’s own career site, for a short list of established organisations (UK banks and payments companies, Careem in Dubai, Moniepoint, Kuda and FairMoney in Nigeria, and well-known remote employers such as GitLab, Mozilla, Coursera and Khan Academy). Crypto companies and niche developer shops are not copied.
-- **Trusted board.** [Remotive](https://remotive.com/), [We Work Remotely](https://weworkremotely.com/) (not its programming-only feed), and [Reed](https://www.reed.co.uk/) when a key is set. These are moderated boards where employers post the ads.
+- **Trusted board.** Only a board that is well known, established, and moderated, with a real company behind it. That is [We Work Remotely](https://weworkremotely.com/) (not its programming-only feed) and [Reed](https://www.reed.co.uk/) when a key is set. Employers post the ads on both.
 
-Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied. They are weakly moderated or they republish other sites’ ads. They can still appear as links in the directory.
+Remotive stays a directory link. It has an API, but it is a smaller remote board and is not well known in the UK, the Gulf, or Nigeria. Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied either. They are weakly moderated or they republish other sites’ ads.
 
 Company openings that are copied come from that employer’s public Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, or Personio board. Apply buttons open the original posting.
 

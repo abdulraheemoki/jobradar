@@ -215,8 +215,8 @@ class CountryTests(unittest.TestCase):
             "title": "Nurse",
             "company": "Acme Hospital",
             "applyUrl": "https://example.com/other",
-            "sourceId": "remotive",
-            "sourceName": "Remotive",
+            "sourceId": "wwr",
+            "sourceName": "We Work Remotely",
             "workType": "remote",
             "countries": ["gb"],
             "sponsorship": "no",
@@ -343,21 +343,21 @@ class DedupeTests(unittest.TestCase):
             {
                 "title": "Marketing Manager",
                 "company": "Monzo",
-                "applyUrl": "https://remotive.com/remote-jobs/marketing-manager",
+                "applyUrl": "https://weworkremotely.com/remote-jobs/marketing-manager",
                 "postedAt": "2026-12-05T00:00:00Z",
                 "location": "Worldwide",
                 "regions": ["Worldwide"],
                 "category": "marketing",
                 "snippet": "Write campaigns.",
-                "sourceId": "remotive",
-                "sourceName": "Remotive",
+                "sourceId": "wwr",
+                "sourceName": "We Work Remotely",
             },
         ]
         merged = dedupe(jobs)
         self.assertEqual(len(merged), 1)
         self.assertEqual(merged[0]["applyUrl"], "https://monzo.example/jobs/1")
         self.assertEqual(merged[0]["tier"], "employer")
-        self.assertEqual({source["id"] for source in merged[0]["sources"]}, {"company", "remotive"})
+        self.assertEqual({source["id"] for source in merged[0]["sources"]}, {"company", "wwr"})
         self.assertEqual(merged[0]["regions"], ["Worldwide"])
         self.assertEqual(merged[0]["postedAt"], "2026-12-06T00:00:00Z")
 
@@ -464,8 +464,11 @@ class PublicSectorTests(unittest.TestCase):
 class CredibilityTests(unittest.TestCase):
     def test_low_trust_feeds_are_not_copied(self):
         dropped = {item["id"] for item in DROPPED_FEEDS}
-        for source_id in ("remoteok", "workingnomads", "jobicy", "himalayas", "arbeitnow", "adzuna", "jooble"):
+        for source_id in ("remotive", "remoteok", "workingnomads", "jobicy", "himalayas", "arbeitnow", "adzuna", "jooble"):
             self.assertIn(source_id, dropped)
+        self.assertTrue(any(item["name"] == "We Work Remotely" for item in sources_for("remote")))
+        self.assertFalse(any(item["name"] == "Remotive" for item in sources_for("remote")))
+        self.assertTrue(any(item["name"] == "Reed" for item in sources_for("gb")))
         self.assertFalse(any("programming" in url for url in WWR_FEEDS))
         self.assertFalse(employer_allowed("ConsenSys"))
         self.assertFalse(employer_allowed("TRM labs"))
@@ -476,7 +479,7 @@ class CredibilityTests(unittest.TestCase):
         self.assertGreater(len(EMPLOYERS), 20)
 
     def test_each_place_has_a_short_source_list(self):
-        self.assertTrue(any(item["name"] == "Remotive" for item in sources_for("remote")))
+        self.assertTrue(any(item["name"] == "We Work Remotely" for item in sources_for("remote")))
         self.assertTrue(any(item["name"] == "Monzo" for item in sources_for("gb")))
         self.assertTrue(any(item["name"] == "Careem" for item in sources_for("ae")))
         self.assertTrue(any(item["name"] == "FairMoney" for item in sources_for("ng")))

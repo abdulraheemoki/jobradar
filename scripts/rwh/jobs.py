@@ -37,6 +37,10 @@ SPECIAL_SKIP_REASONS = {
     "angel.co": "Wellfound (formerly AngelList) does not publish a public job feed, and scraping is not allowed.",
     "google.com": "Google Jobs has no public API that permits republishing listings.",
     "dailyremote.com": "The curated list says a premium membership is required to view and apply, and there is no open feed.",
+    "remotive.com": "Remotive publishes an API, but it is a smaller remote board and does not clear the bar for a trusted board. It stays a directory link.",
+    "remoteok.com": "Remote OK is weakly moderated and carries a lot of crypto and low-quality ads, so it is not copied.",
+    "remoteok.io": "Remote OK is weakly moderated and carries a lot of crypto and low-quality ads, so it is not copied.",
+    "workingnomads.com": "Working Nomads republishes roles from other boards, so it is not copied.",
     "4dayweek.io": "4dayweek.io publishes an RSS feed, but it is a 4-day-week board and almost none of the latest items are marked remote, so they are not mixed into this remote feed.",
     "authenticjobs.com": "Authentic Jobs' public RSS feed is a blog, not a feed of job listings.",
     "linkedin.com": "LinkedIn forbids scraping. It is not in the curated list and was not queried.",
@@ -48,11 +52,7 @@ DEFAULT_SKIP = (
 )
 
 CONNECTED_HOSTS = {
-    "remotive.com",
-    "remoteok.com",
-    "remoteok.io",
     "weworkremotely.com",
-    "workingnomads.com",
 }
 
 
@@ -62,7 +62,6 @@ def fetch_all(client: PoliteClient) -> tuple[list[dict], list[dict]]:
     The pipeline keeps the previous file when a fetcher raises.
     """
     specs = [
-        ("remotive", "Remotive", "https://remotive.com/", "board", "Jobs from the Remotive public API. Apply links open the Remotive listing.", fetch_remotive),
         ("wwr", "We Work Remotely", "https://weworkremotely.com/", "board", "Jobs from the We Work Remotely public RSS feeds, except the programming-only feed. Apply links open the original listing.", fetch_wwr),
     ]
     jobs: list[dict] = []

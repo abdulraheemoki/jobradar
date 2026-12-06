@@ -56,7 +56,6 @@
     "government-portals": "government/",
   };
   const SOURCE_LABEL = {
-    remotive: "Remotive",
     wwr: "We Work Remotely",
     company: "Company career pages",
     reed: "Reed",
@@ -68,7 +67,7 @@
   ];
   const TIER_LABEL = Object.fromEntries(TIERS);
   const COUNTRY_CODES = new Set(FALLBACK_COUNTRIES.map((country) => country.code));
-  const BOARD_SOURCES = new Set(["remotive", "wwr", "reed"]);
+  const BOARD_SOURCES = new Set(["wwr", "reed"]);
   const AGGREGATOR_SOURCES = new Set();
   const CONTENT_SECTIONS = new Set(["articles-posts", "newsletters", "podcasts", "videos"]);
 
@@ -216,14 +215,8 @@
 
   function footer(meta) {
     const credits = [
-      ["Remotive", "https://remotive.com/"],
-      ["Remote OK", "https://remoteok.com/"],
       ["We Work Remotely", "https://weworkremotely.com/"],
-      ["Working Nomads", "https://www.workingnomads.com/jobs"],
-      ["Jobicy", "https://jobicy.com/"],
-      ["Himalayas", "https://himalayas.app/"],
-      ["Arbeitnow", "https://www.arbeitnow.com/"],
-      ["Arbeitnow UK", "https://www.arbeitnow.co.uk/"],
+      ["Reed", "https://www.reed.co.uk/"],
     ];
     const items = credits.map(([name, url]) => (
       "<li><a href='" + esc(safeUrl(url)) + "'>" + esc(name) + "</a></li>"
@@ -944,7 +937,7 @@
   }
 
   function creditLine() {
-    return "Sources: <a href='https://remotive.com/'>Remotive</a>, <a href='https://remoteok.com/'>Remote OK</a>, <a href='https://weworkremotely.com/'>We Work Remotely</a>, <a href='https://www.workingnomads.com/jobs'>Working Nomads</a>, <a href='https://jobicy.com/'>Jobicy</a>, <a href='https://himalayas.app/'>Himalayas</a>, <a href='https://www.arbeitnow.com/'>Arbeitnow</a>, and company career pages.";
+    return "Trusted boards: <a href='https://weworkremotely.com/'>We Work Remotely</a> and <a href='https://www.reed.co.uk/'>Reed</a>. Other roles come from employers' own career sites.";
   }
 
   async function renderCompanies(app, meta, data) {
@@ -1126,8 +1119,8 @@
       "<h1>How this works</h1>" +
       "<p class='lede'>JobRadar lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. HR, marketing, education, admin, accounting and finance, and data and analytics each have a filter. Adding another country means one entry in the pipeline’s country list.</p>" +
       "<h2>Where the jobs come from</h2>" +
-      "<p>Each role is badged <strong>Official</strong>, <strong>Employer direct</strong>, or <strong>Trusted board</strong>. Official means a government portal that publishes a feed we are allowed to reuse. Employer direct means the employer’s own career site, and only for a short list of established organisations. Trusted board means Remotive, We Work Remotely (not its programming-only feed), or Reed when a key is set. The entry-level pages use official and employer roles, plus those trusted boards.</p>" +
-      "<p>Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied. They are weakly moderated, or they republish other sites’ ads. Crypto and niche developer companies are not copied either. Their names can still appear as links in the directory. Apply buttons open the original posting. Careerjet’s publisher terms do not allow a separate job database, so it is not used.</p>" +
+      "<p>Each role is badged <strong>Official</strong>, <strong>Employer direct</strong>, or <strong>Trusted board</strong>. Official means a government portal that publishes a feed we are allowed to reuse. Employer direct means the employer’s own career site, and only for a short list of established organisations. A trusted board has to be well known, established, and moderated, with a real company behind it. That is We Work Remotely (not its programming-only feed) and Reed, the UK board, when a key is set. The entry-level pages use official and employer roles, plus those two boards.</p>" +
+      "<p>Remotive, Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied. Remotive is a real board, but it is smaller and not well known in these countries. The others are weakly moderated or they republish other sites’ ads. Crypto and niche developer companies are not copied either. Their names can still appear as links in the directory. Apply buttons open the original posting. Careerjet’s publisher terms do not allow a separate job database, so it is not used.</p>" +
       "<h2>Visa sponsorship</h2>" +
       "<p><strong>Licensed UK sponsor</strong> means the employer’s name matches the <a href='https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers'>Home Office Register of Licensed Sponsors</a> (Worker and Temporary Worker), published under the Open Government Licence. The match is the full name after removing words such as Ltd and Limited, or a single-word brand plus Bank, Payments, Technologies, Services, Airways, or University. A shared word inside a longer name is not enough. A match does not mean this particular role comes with a certificate of sponsorship.</p>" +
       "<p><strong>Sponsors visas</strong> means the posting itself says sponsorship is available, for example “visa sponsorship”, “Skilled Worker visa”, or “relocation and visa support”.</p>" +

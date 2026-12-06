@@ -19,24 +19,17 @@ TIER_LABEL = {
 # Professions the curated pages and the employer caps prefer.
 AUDIENCE = ("hr", "marketing", "sales", "finance", "data", "education", "admin")
 
-# Moderated boards whose terms allow reuse. curated=True means a qualifying
-# entry-level role from that board can appear on the entry-level pages.
+# A trusted board has to be well known in its country, run by a real company,
+# and moderated. A qualifying entry-level role from a curated board can appear
+# on the entry-level pages. Anything less certain stays a directory link.
 BOARDS = [
-    {
-        "id": "remotive",
-        "name": "Remotive",
-        "tier": "trusted",
-        "curated": True,
-        "places": ["remote"],
-        "why": "Companies ask Remotive to list them, and the public API allows other sites to show the roles.",
-    },
     {
         "id": "wwr",
         "name": "We Work Remotely",
         "tier": "trusted",
         "curated": True,
         "places": ["remote"],
-        "why": "Companies pay to post and the board is reviewed by hand. The programming-only feed is not copied.",
+        "why": "The established remote board. A real company runs it, employers pay to post, and listings are reviewed by hand. The programming-only feed is not copied.",
     },
     {
         "id": "reed",
@@ -44,12 +37,17 @@ BOARDS = [
         "tier": "trusted",
         "curated": True,
         "places": ["gb"],
-        "why": "A major UK board where employers post the ads. Copied only when the Reed jobseeker API key is set.",
+        "why": "One of the UK's established job boards, run by the Reed recruitment company. Employers post the ads. Copied only when the Reed jobseeker API key is set.",
     },
 ]
 
 # Boards and aggregators that are not copied, even if a key is present.
 DROPPED_FEEDS = [
+    {
+        "id": "remotive",
+        "name": "Remotive",
+        "why": "A real remote board with an API, but smaller and less established than We Work Remotely, and not a well-known board in the UK, the Gulf, or Nigeria. Left as a directory link.",
+    },
     {
         "id": "remoteok",
         "name": "Remote OK",

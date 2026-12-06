@@ -2,7 +2,7 @@ name: Refresh and deploy
 
 on:
   schedule:
-    # Every 6 hours. Remotive asks for at most four fetches a day.
+    # Every 6 hours.
     - cron: "20 */6 * * *"
   workflow_dispatch:
   push:
