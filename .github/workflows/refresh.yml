@@ -49,6 +49,9 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          # Turns Pages on for this repo when it is still off, using the workflow token.
+          enablement: true
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v3
