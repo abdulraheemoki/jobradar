@@ -166,7 +166,8 @@ button, .button {
   border: 1px solid var(--teal);
 }
 .button.small { min-height: 44px; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0 0.2rem; }
+.actions, .entry-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0 0.2rem; }
+.entry-links { margin-top: 0.9rem; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.8rem 0; }
 .chip {

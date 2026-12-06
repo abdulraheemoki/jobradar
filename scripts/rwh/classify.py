@@ -392,6 +392,26 @@ LEVELS = [
 
 LEVEL_LABELS = dict(LEVELS)
 
+# Strong entry-level wording. "intern" does not match "internal".
+_ENTRY_PHRASE = re.compile(
+    r"\b(nysc|post[-\s]?nysc|corps members?|national youth service)\b|"
+    r"\bgraduate trainees?\b|"
+    r"\binterns?\b|\binternships?\b|"
+    r"\b(no experience required|no experience needed|no experience necessary|"
+    r"experience not required|no prior experience|no work experience|without experience|zero experience)\b|"
+    r"\b0\s*(?:-|–|—|to)\s*2\s*\+?\s*years?\b|"
+    r"\b(?:up to|under|less than|fewer than)\s*2\s*years?\b",
+    re.I,
+)
+
+
+def _entry_phrase(text: str) -> tuple[str, str] | None:
+    if not _ENTRY_PHRASE.search(text or ""):
+        return None
+    if re.search(r"\binterns?\b|\binternships?\b", text or "", re.I):
+        return "internship", "years"
+    return "entry", "years"
+
 # Feed values such as "Any" are not a seniority signal.
 _FEED_EMPTY = {
     "any",
@@ -417,6 +437,11 @@ def classify_level(title: str, body: str = "", source: str = "") -> tuple[str, s
     if titled:
         return titled, "title"
     sourced = _level_from_feed(source)
+    # NYSC, "no experience required", and "0-2 years" in the description are
+    # entry-level signals unless the feed already says mid, senior, or lead.
+    phrase = _entry_phrase(body or "")
+    if phrase and sourced not in {"senior", "lead", "mid"}:
+        return phrase
     if sourced:
         return sourced, "source"
     years = _level_from_years(f"{title or ''}\n{body or ''}")
@@ -448,8 +473,10 @@ def _level_from_feed(value: str) -> str | None:
 
 def _level_from_title(title: str) -> str | None:
     text = f" {(title or '').lower()} "
-    if re.search(r"\binterns?\b|\binternship\b", text):
+    if re.search(r"\binterns?\b|\binternships?\b", text):
         return "internship"
+    if re.search(r"\b(nysc|post[-\s]?nysc|corps members?|national youth service)\b", text):
+        return "entry"
     if re.search(
         r"\b(director|vice president|\bvp\b|\bsvp\b|\bevp\b|chief|cto|ceo|cmo|cfo|chro|cpo|coo|principal|distinguished|fellow)\b",
         text,
@@ -502,7 +529,7 @@ def _level_from_years(text: str) -> str | None:
         text or "",
         flags=re.I,
     )
-    if re.search(r"\b(no prior experience|no experience required|without experience)\b", cleaned, re.I):
+    if _ENTRY_PHRASE.search(cleaned):
         return "entry"
     under = re.search(r"\b(?:under|less than|fewer than)\s*(\d{1,2})\s*years?\b", cleaned, re.I)
     if under and int(under.group(1)) <= 2:

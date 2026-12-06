@@ -158,10 +158,36 @@ def annotate_job(job: dict) -> dict:
     return job
 
 
+def prefer_entry(jobs: list[dict]) -> list[dict]:
+    """Keep internships and graduate roles ahead of later postings."""
+    entry = []
+    rest = []
+    for job in jobs:
+        if job.get("level") in {"internship", "entry"}:
+            entry.append(job)
+        else:
+            rest.append(job)
+    return entry + rest
+
+
+def _take(jobs: list[dict], limit: int) -> list[dict]:
+    chosen = []
+    seen = set()
+    for job in prefer_entry(jobs):
+        url = job.get("applyUrl")
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        chosen.append(job)
+        if len(chosen) >= limit:
+            break
+    return chosen
+
+
 def select_company_feed(jobs: list[dict]) -> list[dict]:
     remote = [job for job in jobs if job.get("workType") == "remote"]
     local = [
         job for job in jobs
         if job.get("workType") in {"hybrid", "onsite"} and job.get("countries")
     ]
-    return remote[:25] + local[:40]
+    return _take(remote, 25) + _take(local, 40)

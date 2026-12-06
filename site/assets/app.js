@@ -285,7 +285,15 @@
       "<input id='q' name='q' type='search' placeholder='Marketing manager, tutor, student support'>" +
       "<div class='actions'><button type='submit'>Search jobs</button>" +
       "<a class='button secondary' href='" + esc(href("jobs/") + "?region=uk") + "'>Open from the UK</a></div>" +
-      "</form></section>" +
+      "</form>" +
+      "<div class='entry-links'>" +
+      "<a class='button' href='" + esc(href("jobs/") + "?level=internship,entry") + "'>Entry level</a>" +
+      "<a class='button secondary' href='" + esc(href("jobs/") + "?country=ng&level=internship,entry") + "'>Entry-level jobs in Nigeria</a>" +
+      "<a class='button secondary' href='" + esc(href("jobs/") + "?country=gb&level=internship,entry") + "'>Entry-level jobs in the UK</a>" +
+      "<a class='button secondary' href='" + esc(href("jobs/") + "?country=ae,sa,qa,kw&level=internship,entry") + "'>Entry-level jobs in the Gulf</a>" +
+      "</div>" +
+      "<p class='muted'>Internships, graduate trainee programmes, NYSC, apprenticeships, and assistant roles.</p>" +
+      "</section>" +
       "<section class='stats' aria-label='Snapshot'>" +
       stat(meta.jobCount, "live roles") +
       stat(meta.companiesWithOpenRoles, "companies with openings") +

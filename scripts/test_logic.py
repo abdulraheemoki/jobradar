@@ -288,6 +288,12 @@ class LevelTests(unittest.TestCase):
         self.assertEqual(self.level("Engineer", "", "Mid-level"), "mid")
         self.assertEqual(self.level("Engineer", "", "Internship"), "internship")
         self.assertEqual(self.level("Senior Engineer", "0-2 years"), "senior")
+        self.assertEqual(self.level("NYSC Graduate Trainee"), "entry")
+        self.assertEqual(self.level("Apprentice Electrician"), "entry")
+        self.assertEqual(self.level("Marketing Officer", "NYSC corps members are welcome."), "entry")
+        self.assertEqual(self.level("Software Engineer", "No experience required."), "entry")
+        self.assertEqual(self.level("Software Engineer", "This is a summer internship."), "internship")
+        self.assertEqual(self.level("Engineer", "NYSC welcome.", "Senior"), "senior")
 
 
 class DedupeTests(unittest.TestCase):

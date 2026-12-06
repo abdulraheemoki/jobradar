@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
-from rwh.countries import annotate_job, select_company_feed
+from rwh.countries import annotate_job, prefer_entry, select_company_feed
 from rwh.classify import classify, classify_level, clean_location, regions_from_text, snippet, to_iso
 from rwh.http_client import PoliteClient, as_text
 
@@ -272,7 +272,7 @@ def sync_companies(
         else:
             remote_count = sum(1 for job in normalised if job.get("workplace") == "remote")
             open_roles = len(normalised)
-        shown = normalised[:40]
+        shown = prefer_entry(normalised)[:40]
         feed_status = "none"
         if provider:
             feed_status = "stale" if error else "ok"
@@ -447,7 +447,7 @@ def sync_extra_employers(client: PoliteClient, specs: list[dict]) -> tuple[list[
         ]
         normalised.sort(key=lambda job: job.get("postedAt") or "", reverse=True)
         remote_count = sum(1 for job in normalised if job.get("workType") == "remote")
-        shown = normalised[:60]
+        shown = prefer_entry(normalised)[:60]
         record = {
             "provider": spec["provider"],
             "status": "ok",

@@ -23,6 +23,15 @@ ROLE_QUERIES = (
     "business analyst",
     "power bi",
 )
+ENTRY_QUERIES = (
+    "graduate trainee",
+    "internship",
+    "NYSC",
+    "trainee",
+    "apprentice",
+    "entry level",
+)
+QUERIES = ROLE_QUERIES + ENTRY_QUERIES
 
 JOOBLE_SITES = {
     "gb": ("https://uk.jooble.org/api/", "United Kingdom"),
@@ -56,7 +65,7 @@ def fetch_reed(client: PoliteClient) -> tuple[list[dict], dict]:
     found = []
     seen = set()
     errors = []
-    for keywords in ROLE_QUERIES:
+    for keywords in QUERIES:
         url = "https://www.reed.co.uk/api/1.0/search?" + urlencode({
             "keywords": keywords,
             "locationName": "United Kingdom",
@@ -97,7 +106,7 @@ def fetch_adzuna(client: PoliteClient) -> tuple[list[dict], dict]:
     found = []
     seen = set()
     errors = []
-    for keywords in ROLE_QUERIES:
+    for keywords in QUERIES:
         url = "https://api.adzuna.com/v1/api/jobs/gb/search/1?" + urlencode({
             "app_id": app_id,
             "app_key": app_key,
@@ -141,7 +150,7 @@ def fetch_jooble(client: PoliteClient) -> tuple[list[dict], dict]:
     for code, key in keys.items():
         base, place = JOOBLE_SITES[code]
         url = base + key
-        for keywords in ROLE_QUERIES:
+        for keywords in QUERIES:
             status, _headers, body, _final = _post_json(
                 client, url, {"keywords": keywords, "location": place, "page": "1", "ResultOnPage": "20"}
             )
