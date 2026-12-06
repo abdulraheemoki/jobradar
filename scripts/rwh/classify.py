@@ -260,7 +260,7 @@ def salary_text(minimum, maximum, currency: str | None, period: str | None = Non
 
     low = num(minimum)
     high = num(maximum)
-    if low is None and high is None:
+    if (low is None or low <= 0) and (high is None or high <= 0):
         return None
     symbol = {"USD": "$", "GBP": "£", "EUR": "€", "CAD": "CA$", "AUD": "A$"}.get((currency or "").upper(), "")
     prefix = symbol or ((currency or "").upper() + " " if currency else "")
@@ -270,10 +270,14 @@ def salary_text(minimum, maximum, currency: str | None, period: str | None = Non
             return f"{prefix}{value / 1000:.0f}k"
         return f"{prefix}{value:.0f}"
 
-    if low and high and abs(low - high) > 1:
+    if low and high and low > 0 and high > 0 and abs(low - high) > 1:
         text = f"{fmt(low)}–{fmt(high)}"
+    elif low and low > 0:
+        text = fmt(low)
+    elif high and high > 0:
+        text = fmt(high)
     else:
-        text = fmt(low or high or 0)
+        return None
     if period:
         short = str(period).lower()
         if "year" in short or short in {"annual", "annually", "yearly"}:
@@ -282,6 +286,35 @@ def salary_text(minimum, maximum, currency: str | None, period: str | None = Non
             text += " / hour"
         elif "month" in short:
             text += " / month"
+    return text
+
+
+_NUMERIC_PART = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
+_EMPTY_PARTS = {"", "null", "none", "n/a", "na", "undefined", "-"}
+
+
+def clean_location(value: str) -> str:
+    """Drop timezone offsets and empty fragments such as 'United Kingdom, 0'."""
+    text = (value or "").strip()
+    if not text:
+        return ""
+    kept = []
+    for part in re.split(r"\s*[|;]\s*|\s*,\s*", text):
+        part = part.strip(" .")
+        if part.lower() in _EMPTY_PARTS or _NUMERIC_PART.match(part):
+            continue
+        if part not in kept:
+            kept.append(part)
+    return ", ".join(kept)
+
+
+def clean_salary(value) -> str | None:
+    """Hide missing salaries and explicit zeroes such as '$0 / year'."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text or not re.search(r"[1-9]", text):
+        return None
     return text
 
 

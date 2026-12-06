@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
-from rwh.classify import classify, classify_level, regions_from_text, snippet, to_iso
+from rwh.classify import classify, classify_level, clean_location, regions_from_text, snippet, to_iso
 from rwh.http_client import PoliteClient, as_text
 
 BLOCKLIST = {
@@ -396,7 +396,7 @@ def _stale(checked_at: str | None, days: int) -> bool:
 
 
 def _normalise_company_job(job: dict, company: str) -> dict:
-    location = job.get("location") or ""
+    location = clean_location(job.get("location") or "")
     workplace = job.get("workplace") or "unspecified"
     text = f"{job.get('title') or ''} {job.get('department') or ''}"
     clean_title = " ".join((job.get("title") or "").split())

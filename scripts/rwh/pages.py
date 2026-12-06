@@ -58,7 +58,17 @@ SITEMAP_PATHS = [
 def write_pages(site: Path) -> None:
     for relative, page, section, title, depth in PAGES:
         prefix = "../" * depth
+        root = "../" * depth if depth else "./"
         section_attr = f' data-section="{section}"' if section else ""
+        heading = {
+            "home": "Remote jobs, kept current.",
+            "jobs": "Live remote jobs",
+            "companies": "Companies that hire remotely",
+            "company": "Company",
+        }.get(page, title.split(" · ")[0])
+        def current(name: str) -> str:
+            active = page == name or (page == "company" and name == "companies")
+            return ' aria-current="page"' if active else ""
         html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -71,11 +81,35 @@ def write_pages(site: Path) -> None:
 <link rel="stylesheet" href="{prefix}assets/styles.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Source+Sans+3:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Source+Sans+3:wght@400;600;700&display=swap"></noscript>
 </head>
 <body data-page="{page}"{section_attr}>
 <a class="skip" href="#content">Skip to content</a>
-<div id="app"><p class="loading">Loading Remote Work Hub…</p></div>
+<header class="site-header">
+<div class="wrap bar">
+<a class="brand" href="{root}">Remote <span>Work Hub</span></a>
+<p class="updated">Updated <time data-updated>…</time></p>
+</div>
+<nav class="wrap nav" aria-label="Primary">
+<a href="{root}"{current("home")}>Home</a>
+<a href="{root}jobs/"{current("jobs")}>Jobs</a>
+<a href="{root}companies/"{current("companies")}>Companies</a>
+<a href="{root}#directory">Directory</a>
+</nav>
+</header>
+<main id="content" class="page"><div class="wrap" id="app">
+<h1>{heading}</h1>
+<div class="skeleton" aria-busy="true" aria-label="Loading">
+<span class="sk sk-line"></span>
+<span class="sk sk-card"></span>
+<span class="sk sk-card"></span>
+</div>
+</div></main>
+<footer class="site-footer"><div class="wrap">
+<p>Job listings stay on their original sites. The directory is from <a href="https://github.com/lukasz-madon/awesome-remote-job">awesome-remote-job</a> (CC0).</p>
+<p>Last updated <time data-updated>…</time>.</p>
+</div></footer>
 <noscript><p class="noscript">Turn on JavaScript to browse the jobs and directory. The site is static and needs no account.</p></noscript>
 <script src="{prefix}assets/app.js" defer></script>
 </body>

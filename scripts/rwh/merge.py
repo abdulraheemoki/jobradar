@@ -80,7 +80,9 @@ def _merge(group: list[dict], key: str) -> dict:
                 break
     posted = max((job.get("postedAt") or "" for job in group), default="") or None
     snippet = next((job.get("snippet") for job in group if job.get("snippet")), "")
-    salary = next((job.get("salary") for job in group if job.get("salary")), None)
+    from rwh.classify import clean_salary
+
+    salary = clean_salary(next((job.get("salary") for job in group if job.get("salary")), None))
     level = _pick_level(group)
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
     return {

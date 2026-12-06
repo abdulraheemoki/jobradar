@@ -270,11 +270,14 @@ def write_company_files(companies: list[dict], index: list[dict]) -> None:
 
 
 def slim_company_job(job: dict) -> dict:
+    from rwh.classify import clean_location
+
+    location = clean_location(job.get("location") or "") or "Location not listed"
     return {
         "title": job.get("title"),
         "applyUrl": job.get("applyUrl"),
         "postedAt": job.get("postedAt"),
-        "location": job.get("location"),
+        "location": location,
         "regions": job.get("regions") or [],
         "category": job.get("category") or "other",
         "level": job.get("level") or "unspecified",
@@ -284,8 +287,11 @@ def slim_company_job(job: dict) -> dict:
 
 
 def slim_jobs(jobs: list[dict]) -> list[dict]:
+    from rwh.classify import clean_location, clean_salary
+
     slim = []
     for job in jobs:
+        location = clean_location(job.get("location") or "") or "Location not listed"
         slim.append(
             {
                 "id": job["id"],
@@ -294,16 +300,30 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "companySlug": job.get("companySlug"),
                 "applyUrl": job["applyUrl"],
                 "postedAt": job.get("postedAt"),
-                "location": job.get("location"),
+                "location": location,
                 "regions": job.get("regions") or [],
                 "category": job.get("category") or "other",
                 "level": job.get("level") or "unspecified",
                 "snippet": job.get("snippet") or "",
-                "salary": job.get("salary"),
-                "sources": job.get("sources") or [],
+                "salary": clean_salary(job.get("salary")),
+                "sources": _public_sources(job),
             }
         )
     return slim
+
+
+def _public_sources(job: dict) -> list[dict]:
+    apply_url = job.get("applyUrl")
+    sources = []
+    for source in job.get("sources") or []:
+        item = {"id": source.get("id"), "name": source.get("name") or "Source"}
+        url = source.get("url")
+        if url and url != apply_url:
+            item["url"] = url
+        if source.get("provider"):
+            item["provider"] = source.get("provider")
+        sources.append(item)
+    return sources
 
 
 def pick_highlights(jobs: list[dict]) -> list[dict]:

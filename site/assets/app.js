@@ -135,49 +135,50 @@
   async function init() {
     const app = document.getElementById("app");
     const page = document.body.dataset.page || "home";
-    let meta;
     try {
-      meta = await fetchJson("data/meta.json");
+      if (page === "home") {
+        const [meta, catalog] = await Promise.all([
+          fetchJson("data/meta.json"),
+          fetchJson("data/catalog.json"),
+        ]);
+        await renderHome(app, meta, catalog);
+      } else if (page === "jobs") {
+        const [meta, data] = await Promise.all([
+          fetchJson("data/meta.json"),
+          fetchJson("data/jobs.json"),
+        ]);
+        await renderJobs(app, meta, data);
+      } else if (page === "companies") {
+        const [meta, data] = await Promise.all([
+          fetchJson("data/meta.json"),
+          fetchJson("data/companies.json"),
+        ]);
+        await renderCompanies(app, meta, data);
+      } else if (page === "company") {
+        await renderCompany(app);
+      } else {
+        await renderSection(app);
+      }
     } catch (error) {
-      app.innerHTML = "<main class='page wrap'><h1>Remote Work Hub</h1><p class='error'>The job data is not on this copy of the site yet.</p></main>";
-      return;
-    }
-    try {
-      if (page === "home") await renderHome(app, meta);
-      else if (page === "jobs") await renderJobs(app, meta);
-      else if (page === "companies") await renderCompanies(app, meta);
-      else if (page === "company") await renderCompany(app, meta);
-      else await renderSection(app, meta);
-    } catch (error) {
-      app.innerHTML = shell(meta, page, "<p class='error'>" + esc(error.message) + "</p>");
+      app.innerHTML = "<p class='error'>" + esc(error.message || "The latest data could not be loaded.") + "</p>";
     }
   }
 
+  function stampUpdated(meta) {
+    const label = formatUpdated(meta && meta.updatedAt);
+    document.querySelectorAll("[data-updated]").forEach((node) => {
+      node.textContent = label;
+      if (meta && meta.updatedAt) node.setAttribute("datetime", meta.updatedAt);
+    });
+  }
+
   function shell(meta, page, inner) {
-    const updated = formatUpdated(meta.updatedAt);
-    const nav = [
-      ["home", "Home", ""],
-      ["jobs", "Jobs", "jobs/"],
-      ["companies", "Companies", "companies/"],
-      ["directory", "Directory", "#directory"],
-    ];
-    const links = nav.map(([id, label, path]) => {
-      const url = id === "directory" ? href("") + "#directory" : href(path);
-      const current = id === page ? " aria-current='page'" : "";
-      return "<a href='" + esc(url) + "'" + current + ">" + label + "</a>";
-    }).join("");
+    stampUpdated(meta);
     const stale = (meta.sources || []).filter((source) => source.status === "stale" || source.status === "error");
     const banner = stale.length
       ? "<p class='note'>Some feeds did not refresh. Those sections are still showing the last successful copy.</p>"
       : "";
-    return (
-      "<header class='site-header'><div class='wrap bar'>" +
-      "<a class='brand' href='" + esc(href("")) + "'>Remote <span>Work Hub</span></a>" +
-      "<p class='updated'>Updated <time datetime='" + esc(meta.updatedAt || "") + "'>" + esc(updated) + "</time></p>" +
-      "</div><nav class='wrap nav' aria-label='Primary'>" + links + "</nav></header>" +
-      "<main id='content' class='page'><div class='wrap'>" + banner + inner + "</div></main>" +
-      footer(meta)
-    );
+    return banner + inner;
   }
 
   function footer(meta) {
@@ -234,8 +235,7 @@
     return names[id] || id;
   }
 
-  async function renderHome(app, meta) {
-    const catalog = await fetchJson("data/catalog.json");
+  async function renderHome(app, meta, catalog) {
     const sections = catalog.sections || [];
     const highlights = meta.highlights || [];
     const cards = [
@@ -284,8 +284,7 @@
     return "<div class='panel stat'><b>" + esc(value ?? "0") + "</b><span>" + esc(label) + "</span></div>";
   }
 
-  async function renderJobs(app, meta) {
-    const data = await fetchJson("data/jobs.json");
+  async function renderJobs(app, meta, data) {
     const jobs = data.jobs || [];
     const sources = sourceOptions(jobs);
     app.innerHTML = shell(meta, "jobs",
@@ -558,11 +557,48 @@
       "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
-      "<p class='meta'>" + company + " · " + esc(job.location || "Location not listed") + "</p>" +
+      "<div class='meta'>" + company + " · " + locationHtml(job.location) + "</div>" +
       snippet + salary +
       "<div class='job-actions'><a class='button small' href='" + esc(safeUrl(job.applyUrl)) + "' rel='noopener' target='_blank'>Apply on " + esc(source.name) +
       "<span class='sr-only'> (opens in a new tab)</span></a>" + also + "</div></li>"
     );
+  }
+
+  function locationHtml(location) {
+    const raw = (location || "").trim();
+    if (!raw || raw === "Location not listed") return "Location not listed";
+    const parts = raw.split(/\s*,\s*/).filter(Boolean);
+    if (parts.length <= 4) return esc(parts.join(", "));
+    const shortName = {
+      "united kingdom": "UK",
+      "uk": "UK",
+      "great britain": "UK",
+      "united states": "US",
+      "united states of america": "US",
+      "usa": "US",
+      "us": "US",
+      "canada": "Canada",
+    };
+    const preferred = ["united kingdom", "uk", "great britain", "united states", "usa", "us", "canada"];
+    const head = [];
+    const used = new Set();
+    function add(part) {
+      const label = shortName[part.toLowerCase()] || part;
+      if (used.has(label)) return;
+      used.add(label);
+      head.push(label);
+    }
+    for (const key of preferred) {
+      if (head.length >= 3) break;
+      const found = parts.find((part) => part.toLowerCase() === key);
+      if (found) add(found);
+    }
+    for (const part of parts) {
+      if (head.length >= 3) break;
+      add(part);
+    }
+    const more = parts.length - head.length;
+    return "<details class='loc'><summary>" + esc(head.join(", ")) + " + " + more + " more</summary><p>" + esc(parts.join(", ")) + "</p></details>";
   }
 
   function roleTag(job) {
@@ -578,8 +614,7 @@
     return "Sources: <a href='https://remotive.com/'>Remotive</a>, <a href='https://remoteok.com/'>Remote OK</a>, <a href='https://weworkremotely.com/'>We Work Remotely</a>, <a href='https://www.workingnomads.com/jobs'>Working Nomads</a>, <a href='https://jobicy.com/'>Jobicy</a>, <a href='https://himalayas.app/'>Himalayas</a>, <a href='https://www.arbeitnow.com/'>Arbeitnow</a>, and company career pages.";
   }
 
-  async function renderCompanies(app, meta) {
-    const data = await fetchJson("data/companies.json");
+  async function renderCompanies(app, meta, data) {
     const companies = data.companies || [];
     app.innerHTML = shell(meta, "companies",
       "<h1>Companies that hire remotely</h1>" +
@@ -650,8 +685,9 @@
     return names[provider] || provider;
   }
 
-  async function renderCompany(app, meta) {
+  async function renderCompany(app) {
     const id = (new URLSearchParams(location.search).get("c") || "").replace(/[^a-z0-9-]/g, "");
+    const metaPromise = fetchJson("data/meta.json");
     let record = null;
     if (id) {
       try {
@@ -660,6 +696,7 @@
         record = null;
       }
     }
+    const meta = await metaPromise;
     if (!record) {
       const data = await fetchJson("data/companies.json");
       const company = (data.companies || []).find((item) => item.id === id);
@@ -744,14 +781,17 @@
       "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
-      "<p class='meta'>" + esc(place) + " · " + esc(job.location || "Location not listed") + "</p>" +
+      "<div class='meta'>" + esc(place) + " · " + locationHtml(job.location) + "</div>" +
       "<div class='job-actions'><a class='button small' href='" + esc(safeUrl(job.applyUrl)) + "' rel='noopener' target='_blank'>Apply on " + esc(company.name) +
       "<span class='sr-only'> (opens in a new tab)</span></a></div></li>"
     );
   }
 
-  async function renderSection(app, meta) {
-    const catalog = await fetchJson("data/catalog.json");
+  async function renderSection(app) {
+    const [meta, catalog] = await Promise.all([
+      fetchJson("data/meta.json"),
+      fetchJson("data/catalog.json"),
+    ]);
     const requested = document.body.dataset.section || new URLSearchParams(location.search).get("id") || "";
     const section = (catalog.sections || []).find((item) => item.id === requested);
     if (!section) {
