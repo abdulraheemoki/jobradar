@@ -17,6 +17,7 @@ from rwh.companies import _workplace_from_location
 from rwh.jobs import _job
 from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
+from rwh.pages import pages_origin
 
 
 SAMPLE = """
@@ -291,6 +292,37 @@ class DedupeTests(unittest.TestCase):
         self.assertEqual({source["id"] for source in merged[0]["sources"]}, {"company", "remotive"})
         self.assertEqual(merged[0]["regions"], ["Worldwide"])
         self.assertEqual(merged[0]["postedAt"], "2026-12-06T00:00:00Z")
+
+
+class PagesOriginTests(unittest.TestCase):
+    def test_origin_follows_the_repository_name(self):
+        self.assertEqual(pages_origin("abdulraheemoki/jobradar"), "https://abdulraheemoki.github.io/jobradar")
+        self.assertEqual(
+            pages_origin("abdulraheemoki/remote-work-hub"),
+            "https://abdulraheemoki.github.io/remote-work-hub",
+        )
+        self.assertEqual(
+            pages_origin("abdulraheemoki/abdulraheemoki.github.io"),
+            "https://abdulraheemoki.github.io",
+        )
+        self.assertIsNone(pages_origin(""))
+        self.assertIsNone(pages_origin("not-a-repo"))
+
+    def test_sitemap_follows_the_repository_name(self):
+        import os
+        import tempfile
+
+        from rwh.pages import write_sitemap
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["GITHUB_REPOSITORY"] = "abdulraheemoki/jobradar"
+            try:
+                write_sitemap(Path(tmp))
+                text = (Path(tmp) / "sitemap.xml").read_text(encoding="utf-8")
+            finally:
+                os.environ.pop("GITHUB_REPOSITORY", None)
+        self.assertIn("https://abdulraheemoki.github.io/jobradar/jobs/", text)
+        self.assertNotIn("remote-work-hub", text)
 
 
 if __name__ == "__main__":

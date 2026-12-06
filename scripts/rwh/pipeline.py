@@ -33,7 +33,7 @@ PRIORITY = ["hr", "marketing", "education", "admin"]
 
 
 def main() -> None:
-    log("Remote Work Hub pipeline")
+    log("JobRadar pipeline")
     write_pages(SITE)
     write_sitemap(SITE)
     client = PoliteClient(gap=0.45)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found · Remote Work Hub</title>
+<title>Page not found · JobRadar</title>
 <style>
 body{margin:0;font-family:Georgia,serif;background:#f3efe6;color:#1c1915}
 main{max-width:36rem;margin:0 auto;padding:3rem 1.25rem}
@@ -12,8 +12,15 @@ a{color:#0e6b62}
 </head>
 <body>
 <main>
-<h1>That page is not on the hub.</h1>
-<p><a href="https://abdulraheemoki.github.io/remote-work-hub/">Back to Remote Work Hub</a></p>
+<h1>That page is not on JobRadar.</h1>
+<p><a id="home" href="/">Back to JobRadar</a></p>
 </main>
+<script>
+(function () {
+  var bits = location.pathname.split("/").filter(Boolean);
+  var home = document.getElementById("home");
+  if (bits.length >= 2) home.href = "/" + bits[0] + "/";
+})();
+</script>
 </body>
 </html>

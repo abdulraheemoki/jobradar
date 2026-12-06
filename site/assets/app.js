@@ -275,8 +275,8 @@
       : "<p>Live roles will show here after the first refresh.</p>";
     app.innerHTML = shell(meta, "home",
       "<section class='hero'>" +
-      "<h1>Jobs, kept current.</h1>" +
-      "<p class='lede'>A phone-friendly hub of remote roles worldwide, plus on-site and hybrid roles in the UK, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. It still leans toward HR, marketing, education, and student admin.</p>" +
+      "<h1>JobRadar</h1>" +
+      "<p class='lede'>Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship marked. It leans toward HR, marketing, education, and student admin, and it keeps remote roles from anywhere.</p>" +
       "<form class='search panel' action='" + esc(href("jobs/")) + "' method='get'>" +
       "<label for='q'>Search roles, companies, or places</label>" +
       "<input id='q' name='q' type='search' placeholder='Marketing manager, tutor, student support'>" +
@@ -929,7 +929,7 @@
     const meta = await fetchJson("data/meta.json");
     app.innerHTML = shell(meta, "about",
       "<h1>How this works</h1>" +
-      "<p class='lede'>Remote Work Hub lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. Adding another country means one entry in the pipeline’s country list.</p>" +
+      "<p class='lede'>JobRadar lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. Adding another country means one entry in the pipeline’s country list.</p>" +
       "<h2>Where the jobs come from</h2>" +
       "<p>Live roles come only from official APIs and feeds that allow reuse, and from public company career-page APIs (Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio). Apply buttons open the original posting. Boards without a permitted feed, including Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag, are links only.</p>" +
       "<p>Reed, Adzuna, and Jooble are wired up and stay empty until their API keys are added as GitHub Actions secrets. Careerjet’s publisher terms do not allow building a separate job database, so it is not used. Find a job (DWP) has no public feed for republishing listings.</p>" +

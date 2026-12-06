@@ -37,9 +37,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cache
-          key: remote-work-hub-cache-${{ github.run_id }}
+          key: jobradar-cache-${{ github.run_id }}
           restore-keys: |
-            remote-work-hub-cache-
+            jobradar-cache-
 
       - name: Check the pipeline logic
         run: python scripts/test_logic.py

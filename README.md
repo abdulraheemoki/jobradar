@@ -1,8 +1,8 @@
-# Remote Work Hub
+# JobRadar
 
-A public, phone-friendly site of live jobs and the [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) directory. The name and the address stay Remote Work Hub. The jobs are no longer remote-only: remote roles stay, and on-site and hybrid roles are included for the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria.
+Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship marked. It is a public, phone-friendly site of live jobs and the [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) directory.
 
-Live site: [https://abdulraheemoki.github.io/remote-work-hub/](https://abdulraheemoki.github.io/remote-work-hub/)
+GitHub Pages publishes it at `https://abdulraheemoki.github.io/` plus the repository name. The address is filled in when the site is built, from the repository name, so renaming the repository does not leave old links in the pages.
 
 It is aimed at a UK search across HR, marketing, digital marketing, education, teaching, and student admin, and it also keeps the rest of the directory. There is no login and no server. The pages are static files.
 

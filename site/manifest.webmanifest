@@ -1,0 +1,18 @@
+{
+  "name": "JobRadar",
+  "short_name": "JobRadar",
+  "description": "Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship marked.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#f3efe6",
+  "theme_color": "#122421",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
