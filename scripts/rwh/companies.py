@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
-from rwh.classify import classify, regions_from_text, snippet, to_iso
+from rwh.classify import classify, classify_level, regions_from_text, snippet, to_iso
 from rwh.http_client import PoliteClient, as_text
 
 BLOCKLIST = {
@@ -399,14 +399,18 @@ def _normalise_company_job(job: dict, company: str) -> dict:
     location = job.get("location") or ""
     workplace = job.get("workplace") or "unspecified"
     text = f"{job.get('title') or ''} {job.get('department') or ''}"
+    clean_title = " ".join((job.get("title") or "").split())
+    level, level_from = classify_level(clean_title, job.get("summary") or "", job.get("sourceLevel") or "")
     return {
-        "title": " ".join((job.get("title") or "").split()),
+        "title": clean_title,
         "company": company,
         "applyUrl": job.get("applyUrl") or "",
         "postedAt": to_iso(job.get("postedAt")),
         "location": location or "Location not listed",
         "regions": regions_from_text(location),
         "category": classify(text),
+        "level": level,
+        "levelFrom": level_from,
         "snippet": snippet(job.get("summary") or ""),
         "salary": None,
         "workplace": workplace,
@@ -483,7 +487,7 @@ def _lever(client: PoliteClient, token: str) -> list[dict]:
                 "location": str(location),
                 "workplace": place,
                 "department": categories.get("team") or "",
-                "summary": "",
+                "summary": _plain_excerpt(row.get("descriptionPlain") or row.get("description")),
                 "provider": "Lever",
             }
         )
@@ -521,7 +525,7 @@ def _ashby(client: PoliteClient, token: str) -> list[dict]:
                 "location": str(location),
                 "workplace": place,
                 "department": row.get("department") or "",
-                "summary": "",
+                "summary": _plain_excerpt(row.get("descriptionPlain") or row.get("descriptionHtml")),
                 "provider": "Ashby",
             }
         )
@@ -709,6 +713,13 @@ def _personio(client: PoliteClient, base: str) -> list[dict]:
             }
         )
     return jobs
+
+
+def _plain_excerpt(value, limit: int = 1500) -> str:
+    text = snippet(value or "", limit)
+    if text.endswith("…") and len(text) > limit - 5:
+        return text[:-1].rstrip()
+    return text
 
 
 def _workplace_from_location(location: str) -> str:

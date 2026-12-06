@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from typing import Callable
 from urllib.parse import quote
 
-from rwh.classify import classify, regions_from_text, salary_text, snippet, to_iso
+from rwh.classify import classify, classify_level, regions_from_text, salary_text, snippet, to_iso
 from rwh.http_client import PoliteClient, as_text
 
 SourceFetcher = Callable[[PoliteClient], tuple[list[dict], str | None]]
@@ -259,8 +259,9 @@ def fetch_jobicy(client: PoliteClient) -> tuple[list[dict], str | None]:
                     url=link,
                     posted=row.get("pubDate"),
                     location=(row.get("jobGeo") or "").strip(),
-                    text=" ".join([title, " ".join(industries), row.get("jobLevel") or ""]),
+                    text=" ".join([title, " ".join(industries)]),
                     summary=row.get("jobExcerpt") or row.get("jobDescription") or "",
+                    source_level=_jobicy_level(row.get("jobLevel"), row.get("jobLevelSlugs")),
                     salary=salary_text(
                         row.get("salaryMin"),
                         row.get("salaryMax"),
@@ -310,6 +311,7 @@ def fetch_himalayas(client: PoliteClient) -> tuple[list[dict], str | None]:
                     location=location,
                     text=" ".join([title, " ".join(str(item) for item in categories)]),
                     summary=row.get("excerpt") or "",
+                    source_level=_feed_level(row.get("seniority")),
                     salary=salary_text(
                         row.get("minSalary"),
                         row.get("maxSalary"),
@@ -407,20 +409,45 @@ def directory_skips(sections: list[dict]) -> list[dict]:
     return skips
 
 
-def _job(title, company, url, posted, location, text, summary, salary) -> dict:
+def _job(title, company, url, posted, location, text, summary, salary, source_level="") -> dict:
     location = (location or "").strip()
+    clean_title = " ".join((title or "").split())
+    level, level_from = classify_level(clean_title, summary or "", source_level or "")
     return {
-        "title": " ".join(title.split()),
+        "title": clean_title,
         "company": " ".join((company or "Company not listed").split()),
         "applyUrl": url,
         "postedAt": to_iso(posted),
         "location": location or "Location not listed",
         "regions": regions_from_text(location),
         "category": classify(title),
+        "level": level,
+        "levelFrom": level_from,
         "snippet": snippet(summary or ""),
         "salary": salary if isinstance(salary, str) and salary.strip() else None,
         "workplace": "remote",
     }
+
+
+def _jobicy_level(*values) -> str:
+    """Jobicy's Director bucket is applied to ordinary titles, so it is not used."""
+    text = _feed_level(*values)
+    # Director, Executive, and Manager are stamped on ordinary titles in this feed.
+    if text.strip().lower() in {"director", "executive", "manager"}:
+        return ""
+    return text
+
+
+def _feed_level(*values) -> str:
+    parts = []
+    for value in values:
+        if value is None:
+            continue
+        if isinstance(value, list):
+            parts.extend(str(item) for item in value if item)
+        else:
+            parts.append(str(value))
+    return " ".join(part for part in parts if part.strip())
 
 
 def _text_list(value) -> list[str]:

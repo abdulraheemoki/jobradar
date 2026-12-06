@@ -10,6 +10,16 @@
     ["other", "Other"],
   ];
   const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
+  const LEVELS = [
+    ["internship", "Internship"],
+    ["entry", "Entry level / Graduate"],
+    ["junior", "Junior"],
+    ["mid", "Mid-level"],
+    ["senior", "Senior"],
+    ["lead", "Lead / Manager & above"],
+    ["unspecified", "Not specified"],
+  ];
+  const LEVEL_LABEL = Object.fromEntries(LEVELS);
   const SECTION_PATH = {
     "articles-posts": "articles/",
     videos: "videos/",
@@ -291,6 +301,10 @@
         "<button type='button' class='chip' data-category='" + id + "' aria-pressed='false'>" + esc(label) + "</button>"
       )).join("") +
       "</div>" +
+      "<p class='filter-label' id='level-label'>Experience</p>" +
+      "<div class='chips' role='group' aria-labelledby='level-label' id='level-chips'>" +
+      levelChipsHtml({}) +
+      "</div>" +
       "<div class='filters'>" +
       "<label>Region <select id='region'>" + regionOptions() + "</select></label>" +
       "<label>Source <select id='source'><option value=''>All sources</option>" + sources + "</select></label>" +
@@ -304,6 +318,7 @@
     );
     const state = readJobParams();
     state.limit = 30;
+    state.levels = state.levels || [];
     const search = document.getElementById("job-search");
     const region = document.getElementById("region");
     const source = document.getElementById("source");
@@ -319,21 +334,32 @@
       state.region = region.value;
       state.source = source.value;
       state.posted = posted.value;
+      state.levels = normaliseLevels(state.levels);
       writeJobParams(state);
       const matched = filterJobs(jobs, state);
+      paintLevelChips(jobs, state);
       document.getElementById("results").textContent = matched.length + (matched.length === 1 ? " role" : " roles");
       document.getElementById("list").innerHTML = matched.length
         ? matched.slice(0, state.limit).map(jobCard).join("")
         : "<li class='empty panel'>No roles match these filters. Clear one of them, or try a wider region.</li>";
       document.getElementById("more").hidden = state.limit >= matched.length;
     }
-    document.querySelectorAll(".chip").forEach((chip) => {
+    document.querySelectorAll(".chip[data-category]").forEach((chip) => {
       chip.addEventListener("click", () => {
         state.category = chip.dataset.category || "";
         state.limit = 30;
         setChips(state.category);
         paint();
       });
+    });
+    document.getElementById("level-chips").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-level]");
+      if (!chip) return;
+      const id = chip.dataset.level;
+      if (state.levels.includes(id)) state.levels = state.levels.filter((item) => item !== id);
+      else state.levels.push(id);
+      state.limit = 30;
+      paint();
     });
     [search, region, source, posted].forEach((input) => {
       input.addEventListener("input", () => { state.limit = 30; paint(); });
@@ -345,6 +371,7 @@
       state.region = "";
       state.source = "";
       state.posted = "any";
+      state.levels = [];
       state.limit = 30;
       search.value = "";
       region.value = "";
@@ -364,6 +391,7 @@
       state.region = next.region;
       state.source = next.source;
       state.posted = next.posted;
+      state.levels = next.levels || [];
       search.value = state.q;
       region.value = state.region;
       source.value = state.source;
@@ -375,9 +403,49 @@
   }
 
   function setChips(category) {
-    document.querySelectorAll(".chip").forEach((chip) => {
+    document.querySelectorAll(".chip[data-category]").forEach((chip) => {
       chip.setAttribute("aria-pressed", String((chip.dataset.category || "") === category));
     });
+  }
+
+  function normaliseLevels(levels) {
+    const chosen = new Set(levels || []);
+    return LEVELS.map(([id]) => id).filter((id) => chosen.has(id));
+  }
+
+  function levelChipsHtml(counts) {
+    return LEVELS.map(([id, label]) => (
+      "<button type='button' class='chip' data-level='" + id + "' aria-pressed='false'>" +
+      esc(label) + " <span class='count'>" + esc(String(counts[id] || 0)) + "</span></button>"
+    )).join("");
+  }
+
+  function paintLevelChips(jobs, state) {
+    const counts = levelCounts(jobs, state);
+    document.querySelectorAll("#level-chips [data-level]").forEach((chip) => {
+      const id = chip.dataset.level;
+      chip.setAttribute("aria-pressed", String(state.levels.includes(id)));
+      const count = chip.querySelector(".count");
+      if (count) count.textContent = String(counts[id] || 0);
+    });
+  }
+
+  function levelCounts(jobs, state) {
+    const counts = Object.fromEntries(LEVELS.map(([id]) => [id, 0]));
+    jobs.forEach((job) => {
+      if (state.category && job.category !== state.category) return;
+      if (!regionMatch(job, state.region)) return;
+      if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return;
+      if (!postedMatch(job, state.posted)) return;
+      const query = (state.q || "").toLowerCase();
+      if (query) {
+        const blob = [job.title, job.company, job.location, job.snippet].join(" ").toLowerCase();
+        if (!blob.includes(query)) return;
+      }
+      const level = job.level || "unspecified";
+      if (counts[level] !== undefined) counts[level] += 1;
+    });
+    return counts;
   }
 
   function regionOptions() {
@@ -413,6 +481,7 @@
       region: params.get("region") || "",
       source: params.get("source") || "",
       posted: params.get("posted") || "any",
+      levels: (params.get("level") || "").split(",").map((item) => item.trim()).filter((item) => LEVEL_LABEL[item]),
     };
   }
 
@@ -423,6 +492,8 @@
     if (state.region) params.set("region", state.region);
     if (state.source) params.set("source", state.source);
     if (state.posted && state.posted !== "any") params.set("posted", state.posted);
+    const levels = normaliseLevels(state.levels);
+    if (levels.length) params.set("level", levels.join(","));
     const query = params.toString();
     const next = location.pathname + (query ? "?" + query : "");
     if (next !== location.pathname + location.search) history.replaceState(null, "", next);
@@ -432,6 +503,7 @@
     const query = (state.q || "").toLowerCase();
     return jobs.filter((job) => {
       if (state.category && job.category !== state.category) return false;
+      if (state.levels && state.levels.length && !state.levels.includes(job.level || "unspecified")) return false;
       if (!regionMatch(job, state.region)) return false;
       if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
       if (!postedMatch(job, state.posted)) return false;
@@ -483,7 +555,7 @@
     const snippet = job.snippet ? "<p class='snippet'>" + esc(job.snippet) + "</p>" : "";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='tag tag-" + esc(job.category || "other") + "'>" + esc(CATEGORY_LABEL[job.category] || "Other") + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<p class='meta'>" + company + " · " + esc(job.location || "Location not listed") + "</p>" +
@@ -491,6 +563,15 @@
       "<div class='job-actions'><a class='button small' href='" + esc(safeUrl(job.applyUrl)) + "' rel='noopener' target='_blank'>Apply on " + esc(source.name) +
       "<span class='sr-only'> (opens in a new tab)</span></a>" + also + "</div></li>"
     );
+  }
+
+  function roleTag(job) {
+    return "<span class='tag tag-" + esc(job.category || "other") + "'>" + esc(CATEGORY_LABEL[job.category] || "Other") + "</span>";
+  }
+
+  function levelBadge(job) {
+    const level = job.level || "unspecified";
+    return "<span class='level level-" + esc(level) + "'>" + esc(LEVEL_LABEL[level] || "Not specified") + "</span>";
   }
 
   function creditLine() {
@@ -590,8 +671,12 @@
       record.jobs = [];
     }
     const jobs = record.jobs || [];
+    const selected = (new URLSearchParams(location.search).get("level") || "").split(",").map((item) => item.trim()).filter((item) => LEVEL_LABEL[item]);
     const list = jobs.length
-      ? "<ul class='jobs'>" + jobs.map((job) => companyJob(job, record)).join("") + "</ul>"
+      ? "<p class='filter-label' id='company-level-label'>Experience</p>" +
+        "<div class='chips' role='group' aria-labelledby='company-level-label' id='company-level-chips'>" + levelChipsHtml({}) + "</div>" +
+        "<p id='company-results' class='muted' aria-live='polite'></p>" +
+        "<ul class='jobs' id='company-jobs'></ul>"
       : "<p class='panel'>No public jobs feed was found for this company, or it has no openings in the feed. Use the careers page for the latest.</p>";
     const truncated = record.truncated
       ? "<p class='muted'>Showing " + esc(String(record.shown || jobs.length)) + " of " + esc(String(record.openRoles || 0)) + " open roles, remote first.</p>"
@@ -608,13 +693,55 @@
       truncated + list +
       "<p class='muted'>Updated <time datetime='" + esc(meta.updatedAt || "") + "'>" + esc(formatUpdated(meta.updatedAt)) + "</time>.</p>"
     );
+    const state = { levels: normaliseLevels(selected) };
+    function paintCompany() {
+      state.levels = normaliseLevels(state.levels);
+      const params = new URLSearchParams(location.search);
+      params.set("c", record.id || id);
+      if (state.levels.length) params.set("level", state.levels.join(","));
+      else params.delete("level");
+      const next = location.pathname + "?" + params.toString();
+      if (next !== location.pathname + location.search) history.replaceState(null, "", next);
+      const matched = jobs.filter((job) => !state.levels.length || state.levels.includes(job.level || "unspecified"));
+      const counts = Object.fromEntries(LEVELS.map(([key]) => [key, 0]));
+      jobs.forEach((job) => {
+        const level = job.level || "unspecified";
+        if (counts[level] !== undefined) counts[level] += 1;
+      });
+      document.querySelectorAll("#company-level-chips [data-level]").forEach((chip) => {
+        const key = chip.dataset.level;
+        chip.setAttribute("aria-pressed", String(state.levels.includes(key)));
+        const count = chip.querySelector(".count");
+        if (count) count.textContent = String(counts[key] || 0);
+      });
+      const results = document.getElementById("company-results");
+      if (results) results.textContent = jobs.length ? matched.length + (matched.length === 1 ? " role" : " roles") : "";
+      const listNode = document.getElementById("company-jobs");
+      if (listNode) {
+        listNode.innerHTML = matched.length
+          ? matched.map((job) => companyJob(job, record)).join("")
+          : (jobs.length ? "<li class='empty panel'>No roles at this level. Clear the experience filter to see the rest.</li>" : "");
+      }
+    }
+    const levelBox = document.getElementById("company-level-chips");
+    if (levelBox) {
+      levelBox.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-level]");
+        if (!chip) return;
+        const key = chip.dataset.level;
+        if (state.levels.includes(key)) state.levels = state.levels.filter((item) => item !== key);
+        else state.levels.push(key);
+        paintCompany();
+      });
+    }
+    paintCompany();
   }
 
   function companyJob(job, company) {
     const place = job.workplace === "remote" ? "Remote" : job.workplace === "hybrid" ? "Hybrid" : job.workplace === "onsite" ? "On-site" : "Workplace not listed";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='tag tag-" + esc(job.category || "other") + "'>" + esc(CATEGORY_LABEL[job.category] || "Other") + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<p class='meta'>" + esc(place) + " · " + esc(job.location || "Location not listed") + "</p>" +
