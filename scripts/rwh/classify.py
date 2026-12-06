@@ -1,0 +1,285 @@
+"""Role categories and region labels for job listings."""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+CATEGORIES = [
+    ("hr", "HR / People"),
+    ("marketing", "Marketing / Digital marketing / Social"),
+    ("education", "Education / Teaching"),
+    ("admin", "Admin / Customer support"),
+    ("data", "Data / Analytics"),
+    ("design", "Design"),
+    ("software", "Software"),
+    ("other", "Other"),
+]
+
+CATEGORY_LABELS = dict(CATEGORIES)
+CATEGORY_ORDER = [key for key, _label in CATEGORIES]
+
+# (category, weight, regex). Higher weight wins. Ties follow CATEGORY_ORDER.
+RULES: list[tuple[str, int, re.Pattern[str]]] = []
+
+
+def _rule(category: str, weight: int, pattern: str) -> None:
+    RULES.append((category, weight, re.compile(pattern, re.I)))
+
+
+_rule("hr", 4, r"\b(human resources|people operations|people partner|talent acquisition|talent partner|chief people|people and culture)\b")
+_rule("hr", 4, r"\b(recruiter|recruitment|recruiting)\b")
+_rule("hr", 3, r"\bhrbp\b|\bhr\b")
+_rule("hr", 2, r"\b(people ops|employee experience|workforce)\b")
+
+_rule("marketing", 4, r"\b(digital marketing|content marketing|product marketing|performance marketing|growth marketing|demand gen|social media)\b")
+_rule("marketing", 3, r"\b(marketing|seo|sem|copywriter|copywriting|brand manager|communications|public relations|community manager)\b")
+_rule("marketing", 2, r"\b(content writer|content strategist|crm|growth)\b")
+
+_rule("education", 5, r"\bstudent (support|success|services|admin|administration|recruitment|advisor|adviser|experience)\b")
+_rule("education", 4, r"\b(teacher|teaching|tutor|lecturer|faculty|curriculum|instructional designer|admissions|academic advisor|learning designer|educator)\b")
+_rule("education", 3, r"\b(education|edtech|course designer|school admin|university)\b")
+
+_rule("admin", 4, r"\b(customer support|customer success|customer service|virtual assistant|executive assistant|office manager)\b")
+_rule("admin", 3, r"\b(administrative|administrator|client support|support specialist|operations coordinator|receptionist)\b")
+_rule("admin", 2, r"\badmin\b")
+
+_rule("data", 4, r"\b(data scientist|data analyst|data engineer|analytics engineer|business intelligence|bi analyst|data analytics)\b")
+_rule("data", 3, r"\b(analytics|machine learning|ml engineer|research scientist)\b")
+
+_rule("design", 4, r"\b(product designer|ux designer|ui designer|graphic designer|visual designer|brand designer)\b")
+_rule("design", 3, r"\b(designer|ux|ui/ux|user experience|user interface)\b")
+
+_rule("software", 4, r"\b(software engineer|developer|frontend|front-end|backend|back-end|full[- ]stack|devops|site reliability|\bsre\b|ios|android|programmer|web developer|mobile developer|engineering manager|qa engineer|security engineer|platform engineer)\b")
+_rule("software", 2, r"\b(engineer|engineering)\b")
+
+US_STATES = {
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL",
+    "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT",
+    "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI",
+    "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC",
+}
+
+EUROPE_WORDS = [
+    "ireland", "germany", "deutschland", "france", "spain", "italy", "netherlands",
+    "holland", "belgium", "portugal", "poland", "sweden", "norway", "denmark",
+    "finland", "austria", "switzerland", "czech", "romania", "hungary", "greece",
+    "croatia", "bulgaria", "slovakia", "slovenia", "estonia", "latvia", "lithuania",
+    "luxembourg", "malta", "cyprus", "iceland", "ukraine", "serbia", "dublin",
+    "berlin", "paris", "amsterdam", "madrid", "lisbon", "barcelona", "munich",
+    "vienna", "warsaw", "stockholm", "copenhagen", "helsinki", "oslo", "brussels",
+    "milan", "rome", "zurich", "prague", "bucharest", "budapest", "europe", "european",
+    "eea",
+]
+
+APAC_WORDS = [
+    "asia", "apac", "australia", "new zealand", "india", "singapore", "japan",
+    "korea", "philippines", "vietnam", "indonesia", "thailand", "malaysia",
+    "taiwan", "hong kong", "sydney", "melbourne", "bangalore", "bengaluru",
+    "tokyo", "oceania", "pacific",
+]
+
+LATAM_WORDS = [
+    "latin america", "latam", "south america", "central america", "mexico",
+    "brazil", "brasil", "argentina", "colombia", "chile", "peru", "uruguay",
+    "costa rica", "mexico city", "sao paulo", "são paulo", "buenos aires",
+]
+
+AFRICA_WORDS = ["africa", "south africa", "nigeria", "kenya", "egypt", "morocco", "ghana"]
+ME_WORDS = [
+    "middle east", "uae", "united arab emirates", "dubai", "israel", "saudi",
+    "qatar", "bahrain", "kuwait", "oman", "mena",
+]
+UK_CITIES = ["manchester", "birmingham", "edinburgh", "glasgow", "cardiff", "belfast", "leeds", "bristol"]
+US_CITIES = [
+    "new york", "nyc", "san francisco", "seattle", "austin", "boston", "chicago",
+    "los angeles", "denver", "atlanta", "miami", "portland",
+]
+CA_CITIES = ["toronto", "vancouver", "montreal", "ottawa", "calgary"]
+
+
+def classify(text: str) -> str:
+    blob = f" {text or ''} "
+    scores = {key: 0 for key in CATEGORY_ORDER}
+    for category, weight, pattern in RULES:
+        if pattern.search(blob):
+            scores[category] += weight
+    # "engineer" alone should not steal a clearer non-software role.
+    if scores["software"] and max(scores[key] for key in CATEGORY_ORDER if key != "software") >= scores["software"]:
+        scores["software"] = 0
+    best = max(scores.values())
+    if best <= 0:
+        return "other"
+    for key in CATEGORY_ORDER:
+        if scores[key] == best:
+            return key
+    return "other"
+
+
+def regions_from_text(text: str) -> list[str]:
+    raw = (text or "").strip()
+    if not raw:
+        return ["Unspecified"]
+    lowered = raw.lower()
+    if re.fullmatch(r"(fully\s+)?remote(ly)?|hybrid|on-?site|onsite|wfh|distributed", lowered):
+        return ["Unspecified"]
+
+    found: list[str] = []
+
+    def add(label: str) -> None:
+        if label not in found:
+            found.append(label)
+
+    uk = bool(re.search(r"\b(uk|u\.k\.|united kingdom|great britain|britain|england|scotland|wales|northern ireland)\b", lowered))
+    if re.search(r"\blondon\b", lowered) and not re.search(r"\b(ontario|canada)\b", lowered):
+        uk = True
+    if any(re.search(rf"\b{city}\b", lowered) for city in UK_CITIES):
+        uk = True
+    if uk:
+        add("United Kingdom")
+
+    if re.search(r"\b(united states|u\.s\.a\.?|usa|us only|u\.s\. only)\b", lowered) or re.search(r"(^|[^a-z])us([^a-z]|$)", lowered):
+        if not re.search(r"\b(australia)\b", lowered):
+            add("United States")
+    if re.search(r",\s*([A-Z]{2})\b", raw):
+        for abbr in re.findall(r",\s*([A-Z]{2})\b", raw):
+            if abbr in US_STATES and abbr != "CA":
+                add("United States")
+            if abbr == "CA" and "canada" not in lowered:
+                add("United States")
+    if any(re.search(rf"\b{city}\b", lowered) for city in US_CITIES):
+        add("United States")
+
+    if re.search(r"\b(canada|canadian)\b", lowered) or any(re.search(rf"\b{city}\b", lowered) for city in CA_CITIES):
+        add("Canada")
+
+    if re.search(r"\b(eu|eea|emea|europe|european)\b", lowered) or any(re.search(rf"\b{word}\b", lowered) for word in EUROPE_WORDS):
+        add("Europe")
+    if re.search(r"\b(emea|mena|africa)\b", lowered) or any(word in lowered for word in AFRICA_WORDS):
+        if re.search(r"\b(emea|mena)\b", lowered) or any(re.search(rf"\b{word}\b", lowered) for word in AFRICA_WORDS):
+            add("Africa")
+    if re.search(r"\b(emea|mena|middle east)\b", lowered) or any(re.search(rf"\b{word}\b", lowered) for word in ME_WORDS):
+        add("Middle East")
+    if re.search(r"\b(apac|asia|oceania|pacific)\b", lowered) or any(re.search(rf"\b{word}\b", lowered) for word in APAC_WORDS):
+        add("Asia-Pacific")
+    if re.search(r"\b(latam|latin america|south america|central america)\b", lowered) or any(
+        re.search(rf"\b{word}\b", lowered) for word in LATAM_WORDS
+    ):
+        add("Latin America")
+    if re.search(r"\bnorth america\b", lowered):
+        add("United States")
+        add("Canada")
+
+    explicit_world = bool(re.search(
+        r"\b(worldwide|world wide|anywhere in the world|work from anywhere|all countries|location independent)\b",
+        lowered,
+    ))
+    bare_anywhere = bool(re.search(r"\b(anywhere|global)\b", lowered))
+    if explicit_world or (bare_anywhere and not found):
+        add("Worldwide")
+
+    if not found:
+        return ["Unspecified"]
+    return found
+
+
+def parse_date(value) -> datetime | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)):
+        seconds = float(value)
+        if seconds > 10_000_000_000:
+            seconds /= 1000.0
+        try:
+            return datetime.fromtimestamp(seconds, tz=timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    text = str(value).strip()
+    if re.fullmatch(r"\d+", text):
+        return parse_date(int(text))
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except ValueError:
+        pass
+    try:
+        parsed = parsedate_to_datetime(text)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+
+
+def to_iso(value) -> str | None:
+    parsed = parse_date(value)
+    if not parsed:
+        return None
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def strip_html(value: str) -> str:
+    text = value or ""
+    text = re.sub(r"(?is)<script\b.*?>.*?</script>", " ", text)
+    text = re.sub(r"(?is)<style\b.*?>.*?</style>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    text = (
+        text.replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", '"')
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+    )
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def snippet(value: str, limit: int = 160) -> str:
+    text = strip_html(value)
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" .,;:") + "…"
+
+
+def salary_text(minimum, maximum, currency: str | None, period: str | None = None) -> str | None:
+    def num(value):
+        try:
+            if value is None or value == "":
+                return None
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    low = num(minimum)
+    high = num(maximum)
+    if low is None and high is None:
+        return None
+    symbol = {"USD": "$", "GBP": "£", "EUR": "€", "CAD": "CA$", "AUD": "A$"}.get((currency or "").upper(), "")
+    prefix = symbol or ((currency or "").upper() + " " if currency else "")
+
+    def fmt(value: float) -> str:
+        if value >= 1000:
+            return f"{prefix}{value / 1000:.0f}k"
+        return f"{prefix}{value:.0f}"
+
+    if low and high and abs(low - high) > 1:
+        text = f"{fmt(low)}–{fmt(high)}"
+    else:
+        text = fmt(low or high or 0)
+    if period:
+        short = str(period).lower()
+        if "year" in short or short in {"annual", "annually", "yearly"}:
+            text += " / year"
+        elif "hour" in short:
+            text += " / hour"
+        elif "month" in short:
+            text += " / month"
+    return text

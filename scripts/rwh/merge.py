@@ -1,0 +1,103 @@
+"""Dedupe the same role posted on more than one board."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+
+PREFERRED_SOURCES = {
+    "remotive",
+    "remoteok",
+    "wwr",
+    "workingnomads",
+    "jobicy",
+    "himalayas",
+    "arbeitnow",
+}
+
+
+def norm_key(value: str) -> str:
+    text = (value or "").lower().replace("&", " and ")
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    text = re.sub(r"\b(inc|llc|ltd|gmbh|limited|corp|company|co|the|remote)\b", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def dedupe(jobs: list[dict]) -> list[dict]:
+    grouped: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for job in jobs:
+        company = norm_key(job.get("company") or "")
+        title = norm_key(job.get("title") or "")
+        if company and title:
+            key = f"{company}|{title}"
+        else:
+            key = job.get("applyUrl") or f"row-{len(order)}-{len(grouped)}"
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append(job)
+    merged = [_merge(grouped[key], key) for key in order]
+    merged.sort(key=lambda job: job.get("postedAt") or "", reverse=True)
+    return merged
+
+
+def _merge(group: list[dict], key: str) -> dict:
+    def stamp(job: dict) -> str:
+        return job.get("postedAt") or ""
+
+    preferred = [job for job in group if job.get("sourceId") in PREFERRED_SOURCES and job.get("applyUrl")]
+    primary = sorted(preferred or group, key=stamp, reverse=True)[0]
+    sources = []
+    seen = set()
+    for job in sorted(group, key=stamp, reverse=True):
+        marker = (job.get("sourceId"), job.get("applyUrl"))
+        if not job.get("applyUrl") or marker in seen:
+            continue
+        seen.add(marker)
+        sources.append(
+            {
+                "id": job.get("sourceId"),
+                "name": job.get("sourceName") or "Source",
+                "url": job.get("applyUrl"),
+                "provider": job.get("provider"),
+            }
+        )
+    category = primary.get("category") or "other"
+    if category == "other":
+        for job in group:
+            other = job.get("category")
+            if other and other != "other":
+                category = other
+                break
+    location = primary.get("location") or "Location not listed"
+    regions = primary.get("regions") or ["Unspecified"]
+    if regions == ["Unspecified"]:
+        for job in group:
+            if job.get("regions") and job["regions"] != ["Unspecified"]:
+                location = job.get("location") or location
+                regions = job["regions"]
+                break
+    posted = max((job.get("postedAt") or "" for job in group), default="") or None
+    snippet = next((job.get("snippet") for job in group if job.get("snippet")), "")
+    salary = next((job.get("salary") for job in group if job.get("salary")), None)
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+    return {
+        "id": f"j{digest}",
+        "title": primary.get("title") or "Untitled role",
+        "company": primary.get("company") or "Company not listed",
+        "applyUrl": primary.get("applyUrl"),
+        "postedAt": posted,
+        "location": location,
+        "regions": regions,
+        "category": category,
+        "snippet": snippet,
+        "salary": salary,
+        "sources": sources,
+    }
+
+
+def attach_companies(jobs: list[dict], companies: list[dict]) -> None:
+    lookup = {norm_key(row["name"]): row["id"] for row in companies}
+    for job in jobs:
+        job["companySlug"] = lookup.get(norm_key(job.get("company") or ""))

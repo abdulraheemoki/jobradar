@@ -1,0 +1,60 @@
+name: Refresh and deploy
+
+on:
+  schedule:
+    # Every 6 hours. Remotive asks for at most four fetches a day.
+    - cron: "20 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore the last good feeds
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: remote-work-hub-cache-${{ github.run_id }}
+          restore-keys: |
+            remote-work-hub-cache-
+
+      - name: Check the pipeline logic
+        run: python scripts/test_logic.py
+
+      - name: Refresh feeds and build the site
+        run: python scripts/pipeline.py
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
