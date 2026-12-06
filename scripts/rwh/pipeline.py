@@ -303,10 +303,22 @@ def write_company_files(companies: list[dict], index: list[dict]) -> None:
             path.unlink()
 
 
-def slim_company_job(job: dict) -> dict:
-    from rwh.classify import clean_location
+def _uk_fields(job: dict, location: str) -> dict:
+    from rwh.classify import entry_level_allowed, uk_eligibility
 
-    location = clean_location(job.get("location") or "") or "Location not listed"
+    label, open_from_uk = uk_eligibility(job.get("title") or "", location, job.get("snippet") or "")
+    return {
+        "ukLabel": label,
+        "ukOpen": open_from_uk,
+        "entryBlocked": not entry_level_allowed(job.get("title") or ""),
+    }
+
+
+def slim_company_job(job: dict) -> dict:
+    from rwh.classify import clean_location, shorten_location
+
+    full = clean_location(job.get("location") or "")
+    location = shorten_location(full) or "Location not listed"
     return {
         "title": job.get("title"),
         "applyUrl": job.get("applyUrl"),
@@ -322,15 +334,17 @@ def slim_company_job(job: dict) -> dict:
         "gulfNote": bool(job.get("gulfNote")),
         "workplace": job.get("workplace") or "unspecified",
         "provider": job.get("provider"),
+        **_uk_fields(job, full or location),
     }
 
 
 def slim_jobs(jobs: list[dict]) -> list[dict]:
-    from rwh.classify import clean_location, clean_salary
+    from rwh.classify import clean_location, clean_salary, shorten_location
 
     slim = []
     for job in jobs:
-        location = clean_location(job.get("location") or "") or "Location not listed"
+        full = clean_location(job.get("location") or "")
+        location = shorten_location(full) or "Location not listed"
         slim.append(
             {
                 "id": job["id"],
@@ -351,6 +365,7 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "snippet": job.get("snippet") or "",
                 "salary": clean_salary(job.get("salary")),
                 "sources": _public_sources(job),
+                **_uk_fields(job, full or location),
             }
         )
     return slim
@@ -371,12 +386,21 @@ def _public_sources(job: dict) -> list[dict]:
 
 
 def pick_highlights(jobs: list[dict]) -> list[dict]:
+    from rwh.classify import clean_location, uk_eligibility
+
     chosen = []
     seen = set()
     for category in PRIORITY:
         count = 0
         for job in jobs:
             if job.get("category") != category or job["id"] in seen:
+                continue
+            _label, open_from_uk = uk_eligibility(
+                job.get("title") or "",
+                clean_location(job.get("location") or ""),
+                job.get("snippet") or "",
+            )
+            if not open_from_uk:
                 continue
             chosen.append(slim_jobs([job])[0])
             seen.add(job["id"])

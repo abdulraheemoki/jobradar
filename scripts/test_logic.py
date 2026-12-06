@@ -9,7 +9,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from rwh.classify import classify, classify_level, clean_location, clean_salary, regions_from_text, salary_text
+from rwh.classify import (
+    classify,
+    classify_level,
+    clean_location,
+    clean_salary,
+    entry_level_allowed,
+    regions_from_text,
+    salary_text,
+    shorten_location,
+    uk_eligibility,
+)
 from rwh.countries import annotate_job, sponsorship_from_text
 from rwh.merge import dedupe
 from rwh.sponsors import mark_uk_sponsors
@@ -111,26 +121,26 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(classify("Bookkeeper"), "finance")
         self.assertEqual(classify("Finance Officer"), "finance")
         self.assertEqual(classify("ICAN trainee"), "finance")
-        self.assertEqual(classify("Account Executive"), "other")
+        self.assertEqual(classify("Account Executive"), "sales")
         self.assertEqual(classify("Analyst", "This FP&A role owns the management accounts."), "finance")
         self.assertEqual(classify("Software Engineer", "You will support the payroll platform and the data warehouse."), "software")
-        self.assertEqual(classify("Enterprise Account Executive"), "other")
-        self.assertEqual(classify("Analytics & AI Account Executive, Sales"), "other")
-        self.assertEqual(classify("Sales Manager, Tax"), "other")
-        self.assertEqual(classify("Commercial Account Executive", "You will own analytics and the finance forecast."), "other")
+        self.assertEqual(classify("Enterprise Account Executive"), "sales")
+        self.assertEqual(classify("Analytics & AI Account Executive, Sales"), "sales")
+        self.assertEqual(classify("Sales Manager, Tax"), "sales")
+        self.assertEqual(classify("Commercial Account Executive", "You will own analytics and the finance forecast."), "sales")
         self.assertEqual(classify("Inpatient Audit Specialist"), "other")
         self.assertEqual(classify("Technical Sourcer - Data Science/Machine Learning"), "hr")
         self.assertEqual(classify("Solutions Architect"), "software")
         self.assertEqual(classify("Regional Lead, UKI Ads & Promos"), "marketing")
         self.assertEqual(classify("Creative Director"), "design")
         self.assertEqual(classify("Product Manager, Foreign Exchange", "This treasury role owns FP&A."), "other")
-        self.assertEqual(classify("Sales Analyst", "You are a data analyst working in Power BI."), "other")
+        self.assertEqual(classify("Sales Analyst", "You are a data analyst working in Power BI."), "sales")
         self.assertEqual(classify("Senior Associate, Logistics", "The data analyst team uses Power BI."), "other")
         self.assertEqual(classify("Associate Accountant"), "finance")
         self.assertEqual(classify("Product Designer"), "design")
         self.assertEqual(classify("Backend Engineer"), "software")
         self.assertEqual(classify("Office Coordinator"), "other")
-        self.assertEqual(classify("Sales Development Representative"), "other")
+        self.assertEqual(classify("Sales Development Representative"), "sales")
         self.assertEqual(classify("Marketing Manager"), "marketing")
 
     def test_regions(self):
@@ -238,6 +248,14 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(clean_location("Spain, 0, 1"), "Spain")
         self.assertEqual(clean_location("Canada, United States, -10, -9, 5.5"), "Canada, United States")
         self.assertEqual(clean_location("Anywhere in the World"), "Anywhere in the World")
+        self.assertEqual(clean_location("United Kingdom, GMT+0, -5"), "United Kingdom")
+        self.assertEqual(clean_location("Spain, UTC-5, 1"), "Spain")
+        self.assertEqual(clean_location("Europe (+/- 3 hours)"), "Europe")
+        long_list = ", ".join(["Albania", "Algeria", "Andorra", "Angola", "Argentina", "Australia", "United Kingdom", "Canada"])
+        short = shorten_location(long_list)
+        self.assertIn("United Kingdom", short)
+        self.assertIn("+ 5 more", short)
+        self.assertLess(len(short), 80)
         self.assertIsNone(clean_salary("$0 / year"))
         self.assertIsNone(clean_salary("£0"))
         self.assertIsNone(salary_text(0, 0, "USD", "year"))
@@ -330,6 +348,36 @@ class DedupeTests(unittest.TestCase):
         self.assertEqual({source["id"] for source in merged[0]["sources"]}, {"company", "remotive"})
         self.assertEqual(merged[0]["regions"], ["Worldwide"])
         self.assertEqual(merged[0]["postedAt"], "2026-12-06T00:00:00Z")
+
+
+class UkEligibilityTests(unittest.TestCase):
+    def test_open_from_the_uk(self):
+        self.assertEqual(uk_eligibility("Nurse", "London, United Kingdom", ""), ("confirmed", True))
+        self.assertEqual(uk_eligibility("Engineer", "Berlin, Germany", ""), ("check", False))
+        self.assertEqual(uk_eligibility("Engineer", "Europe", ""), ("check", True))
+        self.assertEqual(uk_eligibility("Engineer", "EMEA", ""), ("check", True))
+        self.assertEqual(uk_eligibility("Engineer", "Anywhere in the World", ""), ("check", True))
+        self.assertEqual(
+            uk_eligibility("Engineer", "Anywhere in the World", "Headquarters: Remote, Spain. Summary: a role."),
+            ("check", False),
+        )
+        self.assertEqual(uk_eligibility("Designer | Spain | Remote", "Worldwide", ""), ("check", False))
+        self.assertEqual(uk_eligibility("Engineer", "New England", ""), ("check", False))
+        label, open_from_uk = uk_eligibility("Analyst", "United Kingdom, Germany, France", "")
+        self.assertEqual(label, "confirmed")
+        self.assertTrue(open_from_uk)
+
+
+class EntryFilterTests(unittest.TestCase):
+    def test_entry_filter_excludes_senior_titles(self):
+        self.assertFalse(entry_level_allowed("Senior Data Analyst"))
+        self.assertFalse(entry_level_allowed("VP of Sales"))
+        self.assertFalse(entry_level_allowed("Director of Marketing"))
+        self.assertFalse(entry_level_allowed("Engineering Lead"))
+        self.assertTrue(entry_level_allowed("Lead Generation Specialist"))
+        self.assertTrue(entry_level_allowed("Graduate Trainee"))
+        self.assertTrue(entry_level_allowed("NYSC Intern"))
+        self.assertEqual(classify("Business Development Representative"), "sales")
 
 
 class PagesOriginTests(unittest.TestCase):

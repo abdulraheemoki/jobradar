@@ -11,4 +11,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # UK eligibility, location cleanup, the Sales category, and the entry-level title block.
       - run: python scripts/test_logic.py

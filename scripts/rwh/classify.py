@@ -13,6 +13,7 @@ CATEGORIES = [
     ("admin", "Admin / Customer support"),
     ("finance", "Accounting & Finance"),
     ("data", "Data & Analytics"),
+    ("sales", "Sales"),
     ("design", "Design"),
     ("software", "Software"),
     ("other", "Other"),
@@ -60,6 +61,9 @@ _rule("data", 5, r"\b(data scientist|data analyst|data engineer|analytics engine
 _rule("data", 5, r"\b(business intelligence|power bi|powerbi|data analytics)\b")
 _rule("data", 4, r"\b(tableau|looker|data insights|business insights)\b")
 _rule("data", 3, r"\b(analytics|machine learning|ml engineer|research scientist)\b")
+
+_rule("sales", 5, r"\b(account executive|sales development|business development|\bsdr\b|\bbdr\b|sales manager|sales executive|sales representative|sales associate|account manager)\b")
+_rule("sales", 4, r"\b(sales|seller)\b")
 
 _rule("design", 4, r"\b(product designer|ux designer|ui designer|graphic designer|visual designer|brand designer|creative director)\b")
 _rule("design", 3, r"\b(designer|ux|ui/ux|user experience|user interface)\b")
@@ -353,6 +357,17 @@ def salary_text(minimum, maximum, currency: str | None, period: str | None = Non
 
 _NUMERIC_PART = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
 _EMPTY_PARTS = {"", "null", "none", "n/a", "na", "undefined", "-"}
+_TZ_PART = re.compile(
+    r"^(?:gmt|utc|cet|eet|pst|est|cst|mst|bst|wet|aest|ist|pdt|edt|cdt|mdt)"
+    r"(?:\s*\(?\s*[+-]?\d+(?:\.\d+)?\s*\)?)?$"
+    r"|^(?:time\s*zone\b.*)$"
+    r"|^\(?\s*\+/?-\s*\d+.*\)?$",
+    re.I,
+)
+_TZ_TAIL = re.compile(
+    r"\s*(?:\((?:\s*\+/?-?\s*\d+[^)]*)\)|(?:gmt|utc)\s*[+-]\d+(?:\.\d+)?)\s*$",
+    re.I,
+)
 
 
 def clean_location(value: str) -> str:
@@ -362,12 +377,131 @@ def clean_location(value: str) -> str:
         return ""
     kept = []
     for part in re.split(r"\s*[|;]\s*|\s*,\s*", text):
-        part = part.strip(" .")
-        if part.lower() in _EMPTY_PARTS or _NUMERIC_PART.match(part):
+        part = _TZ_TAIL.sub("", part.strip(" .")).strip(" .")
+        if not part or part.lower() in _EMPTY_PARTS or _NUMERIC_PART.match(part) or _TZ_PART.match(part):
             continue
         if part not in kept:
             kept.append(part)
     return ", ".join(kept)
+
+
+def shorten_location(value: str, limit: int = 6) -> str:
+    """Collapse a long country list to a few names plus a count."""
+    parts = [part.strip() for part in (value or "").split(",") if part.strip()]
+    if len(parts) <= limit:
+        return ", ".join(parts)
+    preferred = ["united kingdom", "uk", "united states", "usa", "us", "canada"]
+    head = []
+    used = set()
+
+    def add(part: str) -> None:
+        key = part.lower()
+        if key in used:
+            return
+        used.add(key)
+        head.append(part)
+
+    for key in preferred:
+        if len(head) >= 3:
+            break
+        for part in parts:
+            if part.lower() == key:
+                add(part)
+                break
+    for part in parts:
+        if len(head) >= 3:
+            break
+        add(part)
+    extra = len(parts) - len(head)
+    return ", ".join(head) + f" + {extra} more"
+
+
+_UK_TEXT = re.compile(
+    r"\b(uk|u\.k\.|united kingdom|great britain|britain|scotland|northern ireland)\b|(?<!new )\bengland\b|(?<!south )\bwales\b",
+    re.I,
+)
+_REGION_WIDE = re.compile(
+    r"\b(worldwide|world wide|anywhere in the world|work from anywhere|all countries|"
+    r"location independent|anywhere|global|emea|europe|european|eea|\beu\b)\b",
+    re.I,
+)
+_ENTRY_BLOCK = re.compile(
+    r"\b(senior|sr\.?|director|vice president|\bvp\b|\bsvp\b|\bevp\b|head of)\b|\blead\b",
+    re.I,
+)
+_LEAD_GEN = re.compile(r"\blead (?:gen|generation|qualification|qualifying)\b", re.I)
+
+
+def _place_words() -> list[str]:
+    groups = (EUROPE_WORDS, APAC_WORDS, LATAM_WORDS, AFRICA_WORDS, ME_WORDS, US_CITIES, CA_CITIES)
+    region_words = {
+        "europe", "european", "eea", "asia", "apac", "africa", "middle east", "mena",
+        "latam", "latin america", "north america", "oceania", "pacific",
+        "south america", "central america", "emea",
+    }
+    uk_words = {"uk", "united kingdom", "england", "scotland", "wales", "london", "britain", "great britain"}
+    words = set()
+    for group in groups:
+        words.update(group)
+    words.update({"united states", "usa", "u.s.", "u.s.a", "canada", "mexico"})
+    return sorted((word for word in words if word not in region_words and word not in uk_words), key=len, reverse=True)
+
+
+_NON_UK_PLACE = re.compile(r"\b(" + "|".join(re.escape(word) for word in _place_words()) + r")\b", re.I)
+
+
+def _names_uk(text: str) -> bool:
+    if not text:
+        return False
+    if _UK_TEXT.search(text):
+        return True
+    if re.search(r"\blondon\b", text, re.I) and not re.search(r"\b(ontario|canada)\b", text, re.I):
+        return True
+    return any(re.search(rf"\b{re.escape(city)}\b", text, re.I) for city in UK_CITIES)
+
+
+def _names_non_uk(text: str) -> bool:
+    return bool(text and _NON_UK_PLACE.search(text))
+
+
+def _headquarters(snippet: str) -> str:
+    match = re.search(r"headquarters:\s*(.{0,160})", snippet or "", re.I)
+    if not match:
+        return ""
+    clause = re.split(r"\b(summary|about the|the role|what you)\b", match.group(1), maxsplit=1, flags=re.I)[0]
+    return clause.strip()
+
+
+def uk_eligibility(title: str, location: str, snippet: str = "") -> tuple[str, bool]:
+    """Return (label, open_from_uk).
+
+    label is 'confirmed' when the listing names the UK, otherwise 'check'.
+    Open-from-the-UK jobs name the UK, name Europe or EMEA as a whole, or are
+    truly worldwide. A non-UK place in the title or in 'Headquarters: Remote, X'
+    stops a worldwide claim.
+    """
+    hq = _headquarters(snippet)
+    restricted = f"{title or ''} {hq}"
+    cancelled = _names_non_uk(restricted)
+    loc = location or ""
+    if _names_uk(loc) or _names_uk(title or "") or _names_uk(hq):
+        return "confirmed", True
+    wide = bool(_REGION_WIDE.search(loc))
+    europe = bool(re.search(r"\b(emea|europe|european|eea|\beu\b)\b", loc, re.I))
+    if wide and not cancelled and not _names_non_uk(loc):
+        return "check", True
+    if europe and not _names_non_uk(loc):
+        return "check", True
+    if europe and re.search(r"\b(emea|europe|european|eea|\beu\b)\b", loc, re.I) and not cancelled:
+        # "Europe, Germany" still says the whole region. A title/HQ country does not.
+        return "check", True
+    return "check", False
+
+
+def entry_level_allowed(title: str) -> bool:
+    """Entry-level filters hide senior, lead, director, and VP titles."""
+    text = _LEAD_GEN.sub(" ", title or "")
+    return not bool(_ENTRY_BLOCK.search(text))
 
 
 def clean_salary(value) -> str | None:

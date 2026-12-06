@@ -10,6 +10,8 @@ It is aimed at a UK search across HR, marketing, digital marketing, education, t
 
 GitHub Actions refreshes the site **every 6 hours**. The workflow re-reads the upstream list, so a new entry there shows up on its own. It also fetches the public job feeds and company career-page feeds.
 
+GitHub turns scheduled workflows off after 60 days without a commit. A weekly keepalive commit (`.github/workflows/keepalive.yml`) writes a timestamp with the Actions token so the schedule stays switched on. Workflow runs themselves do not count as repository activity, and the default Actions token cannot re-enable a disabled workflow.
+
 To refresh sooner: open the **Actions** tab, choose **Refresh and deploy**, and click **Run workflow**.
 
 If a single feed fails, the site keeps the last successful copy of that feed and records the failure in the build log.

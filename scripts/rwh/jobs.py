@@ -309,8 +309,8 @@ def fetch_himalayas(client: PoliteClient) -> tuple[list[dict], str | None]:
                 continue
             seen.add(link)
             restrictions = _text_list(row.get("locationRestrictions"))
-            zones = _text_list(row.get("timezoneRestrictions"))
-            location = ", ".join([*restrictions, *zones])
+            # timezoneRestrictions are numeric offsets such as 0 and -5, not places.
+            location = ", ".join(restrictions)
             categories = _text_list(row.get("parentCategories") or row.get("categories"))
             jobs.append(
                 _job(
@@ -420,7 +420,10 @@ def directory_skips(sections: list[dict]) -> list[dict]:
 
 
 def _job(title, company, url, posted, location, text, summary, salary, source_level="") -> dict:
-    location = clean_location(location)
+    from rwh.classify import shorten_location
+
+    raw_location = location or ""
+    cleaned = clean_location(raw_location)
     clean_title = " ".join((title or "").split())
     level, level_from = classify_level(clean_title, summary or "", source_level or "")
     job = {
@@ -428,8 +431,8 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
         "company": " ".join((company or "Company not listed").split()),
         "applyUrl": url,
         "postedAt": to_iso(posted),
-        "location": location or "Location not listed",
-        "regions": regions_from_text(location),
+        "location": shorten_location(cleaned) or "Location not listed",
+        "regions": regions_from_text(raw_location or cleaned),
         "category": classify(clean_title, summary or ""),
         "level": level,
         "levelFrom": level_from,

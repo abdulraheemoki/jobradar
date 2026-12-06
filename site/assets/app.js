@@ -6,6 +6,7 @@
     ["admin", "Admin / Customer support"],
     ["finance", "Accounting & Finance"],
     ["data", "Data & Analytics"],
+    ["sales", "Sales"],
     ["design", "Design"],
     ["software", "Software"],
     ["other", "Other"],
@@ -147,6 +148,15 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+  window.addEventListener("hashchange", revealDirectory);
+
+  function revealDirectory() {
+    if ((location.hash || "") !== "#directory") return;
+    window.requestAnimationFrame(() => {
+      const node = document.getElementById("directory");
+      if (node) node.scrollIntoView({block: "start"});
+    });
+  }
 
   async function init() {
     const app = document.getElementById("app");
@@ -264,6 +274,7 @@
       ["admin", "Administration and customer support."],
       ["finance", "Accountancy, audit, tax, payroll, FP&A, and treasury."],
       ["data", "Data analysis, BI, Power BI, reporting, and insights."],
+      ["sales", "Sales, business development, and account executives."],
     ].map(([id, text]) => (
       "<a class='card cat-card' href='" + esc(href("jobs/") + "?category=" + id) + "'>" +
       "<strong>" + esc(CATEGORY_LABEL[id]) + "</strong><span class='muted'>" + esc(text) + "</span></a>"
@@ -307,6 +318,7 @@
       "<p class='muted'>Every section of the awesome-remote-job list. New entries show up on the next refresh, with no editing by hand.</p>" +
       "<div class='directory thirds'>" + directory + "</div></section>"
     );
+    revealDirectory();
   }
 
   function stat(value, label) {
@@ -534,6 +546,7 @@
     if (skip !== "country" && state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
     if (skip !== "visa" && state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
     if (!regionMatch(job, state.region)) return false;
+    if (!passesEntry(job, state.levels)) return false;
     if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
     if (!postedMatch(job, state.posted)) return false;
     const query = (state.q || "").toLowerCase();
@@ -634,6 +647,7 @@
       if (state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
       if (state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
       if (!regionMatch(job, state.region)) return false;
+      if (!passesEntry(job, state.levels)) return false;
       if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
       if (!postedMatch(job, state.posted)) return false;
       if (!query) return true;
@@ -642,10 +656,21 @@
     });
   }
 
+  function selectingEarly(levels) {
+    return Array.isArray(levels) && levels.length > 0 && levels.every((level) => (
+      level === "internship" || level === "entry" || level === "junior"
+    ));
+  }
+
+  function passesEntry(job, levels) {
+    if (!selectingEarly(levels)) return true;
+    return !job.entryBlocked;
+  }
+
   function regionMatch(job, region) {
     const regions = job.regions || [];
     if (!region) return true;
-    if (region === "uk") return regions.some((item) => item === "Worldwide" || item === "United Kingdom" || item === "Europe");
+    if (region === "uk") return job.ukOpen === true;
     if (region === "worldwide") return regions.includes("Worldwide");
     if (region === "gb") return regions.includes("United Kingdom");
     if (region === "eu") return regions.includes("Europe");
@@ -684,7 +709,7 @@
     const snippet = job.snippet ? "<p class='snippet'>" + esc(job.snippet) + "</p>" : "";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + visaBadges(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + ukBadge(job) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + company + " · " + locationHtml(job.location) + "</div>" +
@@ -744,6 +769,13 @@
     const labels = {remote: "Remote", hybrid: "Hybrid", onsite: "On-site"};
     const type = job.workType || "remote";
     return "<span class='level'>" + esc(labels[type] || "On-site") + "</span>";
+  }
+
+  function ukBadge(job) {
+    if (job.ukLabel === "confirmed") {
+      return "<span class='badge good' title='The listing names the UK.'>UK confirmed</span>";
+    }
+    return "<span class='badge' title='The listing does not name the UK. Check with the employer before you apply.'>Check eligibility</span>";
   }
 
   function visaBadges(job) {
@@ -927,7 +959,7 @@
     const place = job.workplace === "remote" ? "Remote" : job.workplace === "hybrid" ? "Hybrid" : job.workplace === "onsite" ? "On-site" : "Workplace not listed";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + visaBadges(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + ukBadge(job) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + esc(place) + " · " + locationHtml(job.location) + "</div>" +
