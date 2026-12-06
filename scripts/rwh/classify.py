@@ -11,7 +11,8 @@ CATEGORIES = [
     ("marketing", "Marketing / Digital marketing / Social"),
     ("education", "Education / Teaching"),
     ("admin", "Admin / Customer support"),
-    ("data", "Data / Analytics"),
+    ("finance", "Accounting & Finance"),
+    ("data", "Data & Analytics"),
     ("design", "Design"),
     ("software", "Software"),
     ("other", "Other"),
@@ -29,11 +30,12 @@ def _rule(category: str, weight: int, pattern: str) -> None:
 
 
 _rule("hr", 4, r"\b(human resources|people operations|people partner|talent acquisition|talent partner|chief people|people and culture)\b")
-_rule("hr", 4, r"\b(recruiter|recruitment|recruiting)\b")
+_rule("hr", 4, r"\b(recruiter|recruitment|recruiting|sourcer|talent sourcer)\b")
 _rule("hr", 3, r"\bhrbp\b|\bhr\b")
 _rule("hr", 2, r"\b(people ops|employee experience|workforce)\b")
 
 _rule("marketing", 4, r"\b(digital marketing|content marketing|product marketing|performance marketing|growth marketing|demand gen|social media)\b")
+_rule("marketing", 4, r"\b(advertising|\bads\b|promos|promotions)\b")
 _rule("marketing", 3, r"\b(marketing|seo|sem|copywriter|copywriting|brand manager|communications|public relations|community manager)\b")
 _rule("marketing", 2, r"\b(content writer|content strategist|crm|growth)\b")
 
@@ -45,13 +47,24 @@ _rule("admin", 4, r"\b(customer support|customer success|customer service|virtua
 _rule("admin", 3, r"\b(administrative|administrator|client support|support specialist|operations coordinator|receptionist)\b")
 _rule("admin", 2, r"\badmin\b")
 
-_rule("data", 4, r"\b(data scientist|data analyst|data engineer|analytics engineer|business intelligence|bi analyst|data analytics)\b")
+_rule("finance", 5, r"\b(chartered accountant|management accountant|financial accountant|trainee accountant|graduate accountant|accounts? assistant)\b")
+_rule("finance", 5, r"\b(accountant|accountancy|bookkeeper|book-keeper|book keeper)\b")
+_rule("finance", 5, r"\b(acca|cima|ican)\b|\baca\b")
+_rule("finance", 5, r"\b(accounts? payable|accounts? receivable|credit control|credit controller)\b")
+_rule("finance", 5, r"\b(payroll|financial controller|finance controller|finance officer|finance manager|finance assistant|finance business partner|head of finance)\b")
+_rule("finance", 5, r"\b(financial analyst|finance analyst|fp\s*&\s*a|fp&a|fp and a|financial planning and analysis)\b")
+_rule("finance", 5, r"\b(auditor|internal audit|external audit|statutory audit|audit associate|audit senior|audit manager|tax manager|tax advisor|tax adviser|tax accountant|treasury|treasurer)\b")
+_rule("finance", 4, r"\b(audit|tax|asset finance|invoice finance)\b")
+
+_rule("data", 5, r"\b(data scientist|data analyst|data engineer|analytics engineer|business analyst|reporting analyst|insights analyst|bi analyst|bi developer)\b")
+_rule("data", 5, r"\b(business intelligence|power bi|powerbi|data analytics)\b")
+_rule("data", 4, r"\b(tableau|looker|data insights|business insights)\b")
 _rule("data", 3, r"\b(analytics|machine learning|ml engineer|research scientist)\b")
 
-_rule("design", 4, r"\b(product designer|ux designer|ui designer|graphic designer|visual designer|brand designer)\b")
+_rule("design", 4, r"\b(product designer|ux designer|ui designer|graphic designer|visual designer|brand designer|creative director)\b")
 _rule("design", 3, r"\b(designer|ux|ui/ux|user experience|user interface)\b")
 
-_rule("software", 4, r"\b(software engineer|developer|frontend|front-end|backend|back-end|full[- ]stack|devops|site reliability|\bsre\b|ios|android|programmer|web developer|mobile developer|engineering manager|qa engineer|security engineer|platform engineer)\b")
+_rule("software", 4, r"\b(software engineer|solutions architect|developer|frontend|front-end|backend|back-end|full[- ]stack|devops|site reliability|\bsre\b|ios|android|programmer|web developer|mobile developer|engineering manager|qa engineer|security engineer|platform engineer)\b")
 _rule("software", 2, r"\b(engineer|engineering)\b")
 
 US_STATES = {
@@ -99,22 +112,71 @@ US_CITIES = [
 CA_CITIES = ["toronto", "vancouver", "montreal", "ottawa", "calgary"]
 
 
-def classify(text: str) -> str:
-    blob = f" {text or ''} "
+_SALES_TITLE = re.compile(
+    r"\b(account executive|account manager|account director|business development|"
+    r"sales(?:\s+analyst)?|sales (?:manager|director|executive|development|representative)|\bae\b)\b",
+    re.I,
+)
+# A vague title can take its category from the description. A "Product Manager" cannot.
+_OPENABLE_TITLE = re.compile(
+    r"\b(analyst|specialist|officer|assistant|coordinator|consultant|advisor|adviser|graduate|trainee|intern)\b",
+    re.I,
+)
+_NON_FINANCE_AUDIT = re.compile(
+    r"\b(inpatient|clinical|medical|quality|security|code)\s+audit",
+    re.I,
+)
+
+
+def _score(text: str) -> dict[str, int]:
+    blob = f" {strip_html(text or '')} "
     scores = {key: 0 for key in CATEGORY_ORDER}
     for category, weight, pattern in RULES:
         if pattern.search(blob):
             scores[category] += weight
+    if _NON_FINANCE_AUDIT.search(blob) and not re.search(
+        r"\b(accountant|accounts|payroll|treasury|tax|fp&a|fp\s*&\s*a)\b", blob, re.I
+    ):
+        scores["finance"] = 0
     # "engineer" alone should not steal a clearer non-software role.
-    if scores["software"] and max(scores[key] for key in CATEGORY_ORDER if key != "software") >= scores["software"]:
+    others = [scores[key] for key in CATEGORY_ORDER if key != "software"]
+    if scores["software"] and others and max(others) > scores["software"]:
         scores["software"] = 0
-    best = max(scores.values())
+    return scores
+
+
+def _pick(scores: dict[str, int]) -> str:
+    best = max(scores.values()) if scores else 0
     if best <= 0:
         return "other"
     for key in CATEGORY_ORDER:
         if scores[key] == best:
             return key
     return "other"
+
+
+def classify(title: str, body: str = "") -> str:
+    """Category from the title, with the description used when the title is vague.
+
+    A clear title (score of 3 or more) is kept. A title such as "Analyst" can
+    still be classified from a strong phrase in the description.
+    """
+    if _SALES_TITLE.search(title or ""):
+        scores = _score(title)
+        scores["finance"] = 0
+        scores["data"] = 0
+        return _pick(scores)
+    title_scores = _score(title)
+    if max(title_scores.values()) >= 3:
+        return _pick(title_scores)
+    if not (body or "").strip() or not _OPENABLE_TITLE.search(title or ""):
+        return _pick(title_scores)
+    body_scores = _score(body)
+    combined = {
+        key: title_scores[key] * 3 + (body_scores[key] if body_scores[key] >= 5 else 0)
+        for key in CATEGORY_ORDER
+    }
+    return _pick(combined)
 
 
 def regions_from_text(text: str) -> list[str]:

@@ -430,7 +430,7 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
         "postedAt": to_iso(posted),
         "location": location or "Location not listed",
         "regions": regions_from_text(location),
-        "category": classify(title),
+        "category": classify(clean_title, summary or ""),
         "level": level,
         "levelFrom": level_from,
         "snippet": snippet(summary or ""),

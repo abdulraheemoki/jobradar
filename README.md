@@ -1,6 +1,6 @@
 # JobRadar
 
-Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship marked. It is a public, phone-friendly site of live jobs and the [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) directory.
+Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship marked. It is a public, phone-friendly site of live jobs and the [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) directory. The home page and the job filters give equal space to HR, marketing, education, admin, accounting and finance, and data and analytics.
 
 GitHub Pages publishes it at `https://abdulraheemoki.github.io/` plus the repository name. The address is filled in when the site is built, from the repository name, so renaming the repository does not leave old links in the pages.
 

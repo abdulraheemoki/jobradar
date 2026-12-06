@@ -413,7 +413,7 @@ def _normalise_company_job(job: dict, company: str) -> dict:
         "postedAt": to_iso(job.get("postedAt")),
         "location": location or "Location not listed",
         "regions": regions_from_text(location),
-        "category": classify(text),
+        "category": classify(clean_title, f"{job.get('department') or ''} {job.get('summary') or ''}"),
         "level": level,
         "levelFrom": level_from,
         "snippet": snippet(job.get("summary") or ""),
@@ -612,7 +612,7 @@ def _workable(client: PoliteClient, token: str) -> list[dict]:
 def _workable_jobs(payload: dict) -> list[dict]:
     jobs = []
     for row in payload.get("jobs") or []:
-        location = _location_text(row.get("location"))
+        location = _workable_location(row)
         tele = row.get("telecommuting")
         if tele is True:
             place = "remote"
@@ -801,6 +801,18 @@ def _workplace_from_location(location: str) -> str:
     if text.strip():
         return "onsite"
     return "unspecified"
+
+
+def _workable_location(row: dict) -> str:
+    parts = []
+    for key in ("city", "state", "country"):
+        item = row.get(key)
+        if isinstance(item, str) and item.strip():
+            parts.append(item.strip())
+    extra = _location_text(row.get("locations") or row.get("location"))
+    if extra:
+        parts.append(extra)
+    return ", ".join(dict.fromkeys(parts))
 
 
 def _location_text(value) -> str:

@@ -60,6 +60,11 @@ EXTRA_EMPLOYERS = [
     {"id": "gocardless", "name": "GoCardless", "provider": "greenhouse", "token": "gocardless", "url": "https://gocardless.com/careers", "description": "UK payments company."},
     {"id": "andela", "name": "Andela", "provider": "ashby", "token": "andela", "url": "https://www.andela.com/careers", "description": "Engineering talent company with a UK presence."},
     {"id": "kuda", "name": "Kuda", "provider": "workable", "token": "kuda", "url": "https://www.kuda.com/careers", "description": "Nigerian digital bank."},
+    {"id": "tide", "name": "Tide", "provider": "greenhouse", "token": "tide", "url": "https://www.tide.co/careers/", "description": "UK business bank, with audit, finance, and payroll roles."},
+    {"id": "capital-on-tap", "name": "Capital on Tap", "provider": "greenhouse", "token": "capitalontap", "url": "https://www.capitalontap.com/en/careers/", "description": "UK business-credit company, including tax and finance roles."},
+    {"id": "clearbank", "name": "ClearBank", "provider": "ashby", "token": "clearbank", "url": "https://www.clear.bank/careers", "description": "UK clearing bank, including financial control and accounting roles."},
+    {"id": "form3", "name": "Form3", "provider": "greenhouse", "token": "form3", "url": "https://www.form3.tech/careers", "description": "UK payments company."},
+    {"id": "fairmoney", "name": "FairMoney", "provider": "workable", "token": "fairmoney", "url": "https://fairmoney.io/careers", "description": "Nigerian digital lender, with analytics and operations roles in Lagos."},
 ]
 
 # Boards without a feed we are allowed to copy. Shown as links only.

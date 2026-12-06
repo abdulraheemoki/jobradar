@@ -4,7 +4,8 @@
     ["marketing", "Marketing / Digital marketing / Social"],
     ["education", "Education / Teaching"],
     ["admin", "Admin / Customer support"],
-    ["data", "Data / Analytics"],
+    ["finance", "Accounting & Finance"],
+    ["data", "Data & Analytics"],
     ["design", "Design"],
     ["software", "Software"],
     ["other", "Other"],
@@ -261,6 +262,8 @@
       ["marketing", "Marketing, content, social, and brand."],
       ["education", "Teaching, tutoring, and student admin."],
       ["admin", "Administration and customer support."],
+      ["finance", "Accountancy, audit, tax, payroll, FP&A, and treasury."],
+      ["data", "Data analysis, BI, Power BI, reporting, and insights."],
     ].map(([id, text]) => (
       "<a class='card cat-card' href='" + esc(href("jobs/") + "?category=" + id) + "'>" +
       "<strong>" + esc(CATEGORY_LABEL[id]) + "</strong><span class='muted'>" + esc(text) + "</span></a>"
@@ -929,7 +932,7 @@
     const meta = await fetchJson("data/meta.json");
     app.innerHTML = shell(meta, "about",
       "<h1>How this works</h1>" +
-      "<p class='lede'>JobRadar lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. Adding another country means one entry in the pipeline’s country list.</p>" +
+      "<p class='lede'>JobRadar lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. HR, marketing, education, admin, accounting and finance, and data and analytics each have a filter. Adding another country means one entry in the pipeline’s country list.</p>" +
       "<h2>Where the jobs come from</h2>" +
       "<p>Live roles come only from official APIs and feeds that allow reuse, and from public company career-page APIs (Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio). Apply buttons open the original posting. Boards without a permitted feed, including Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag, are links only.</p>" +
       "<p>Reed, Adzuna, and Jooble are wired up and stay empty until their API keys are added as GitHub Actions secrets. Careerjet’s publisher terms do not allow building a separate job database, so it is not used. Find a job (DWP) has no public feed for republishing listings.</p>" +

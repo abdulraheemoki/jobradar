@@ -11,6 +11,19 @@ from rwh.classify import classify, classify_level, clean_location, clean_salary,
 from rwh.countries import COUNTRY_NAMES, annotate_job
 from rwh.http_client import PoliteClient
 
+# Deliberate searches for the focus professions. A generic "jobs" query
+# spends the free result cap on unrelated roles.
+ROLE_QUERIES = (
+    "accountant",
+    "accounts assistant",
+    "financial analyst",
+    "payroll",
+    "auditor",
+    "data analyst",
+    "business analyst",
+    "power bi",
+)
+
 JOOBLE_SITES = {
     "gb": ("https://uk.jooble.org/api/", "United Kingdom"),
     "ae": ("https://ae.jooble.org/api/", "United Arab Emirates"),
@@ -41,26 +54,35 @@ def fetch_reed(client: PoliteClient) -> tuple[list[dict], dict]:
     token = base64.b64encode(f"{key}:".encode()).decode()
     auth = {"Authorization": f"Basic {token}"}
     found = []
-    try:
-        for skip in (0, 100):
-            url = "https://www.reed.co.uk/api/1.0/search?" + urlencode({
-                "keywords": "jobs",
-                "locationName": "United Kingdom",
-                "distanceFromLocation": "50",
-                "resultsToTake": "100",
-                "resultsToSkip": str(skip),
-            })
+    seen = set()
+    errors = []
+    for keywords in ROLE_QUERIES:
+        url = "https://www.reed.co.uk/api/1.0/search?" + urlencode({
+            "keywords": keywords,
+            "locationName": "United Kingdom",
+            "distanceFromLocation": "50",
+            "resultsToTake": "100",
+        })
+        try:
             status, _headers, body, _final = client.get(url, timeout=30, accept="application/json", extra_headers=auth)
             if status != 200:
-                raise RuntimeError(f"Reed HTTP {status}")
+                errors.append(f"{keywords} HTTP {status}")
+                continue
             payload = json.loads(body)
             for row in payload.get("results") or []:
-                found.append(_reed_job(row))
-    except Exception as err:
+                job = _reed_job(row)
+                if not job.get("applyUrl") or job["applyUrl"] in seen:
+                    continue
+                seen.add(job["applyUrl"])
+                found.append(job)
+        except Exception as err:
+            errors.append(f"{keywords} {err}")
+    if not found and errors:
         item["status"] = "error"
-        item["error"] = str(err)[:240]
+        item["error"] = "; ".join(errors)[:240]
         return [], item
     item["jobCount"] = len(found)
+    item["warning"] = "; ".join(errors)[:240] if errors else None
     return found, item
 
 
@@ -73,25 +95,36 @@ def fetch_adzuna(client: PoliteClient) -> tuple[list[dict], dict]:
         item["warning"] = "ADZUNA_APP_ID or ADZUNA_APP_KEY is not set."
         return [], item
     found = []
-    try:
-        for page in (1, 2):
-            url = f"https://api.adzuna.com/v1/api/jobs/gb/search/{page}?" + urlencode({
-                "app_id": app_id,
-                "app_key": app_key,
-                "results_per_page": "50",
-                "content-type": "application/json",
-            })
+    seen = set()
+    errors = []
+    for keywords in ROLE_QUERIES:
+        url = "https://api.adzuna.com/v1/api/jobs/gb/search/1?" + urlencode({
+            "app_id": app_id,
+            "app_key": app_key,
+            "results_per_page": "50",
+            "what": keywords,
+            "content-type": "application/json",
+        })
+        try:
             status, _headers, body, _final = client.get(url, timeout=30, accept="application/json")
             if status != 200:
-                raise RuntimeError(f"Adzuna HTTP {status}")
+                errors.append(f"{keywords} HTTP {status}")
+                continue
             payload = json.loads(body)
             for row in payload.get("results") or []:
-                found.append(_adzuna_job(row))
-    except Exception as err:
+                job = _adzuna_job(row)
+                if not job.get("applyUrl") or job["applyUrl"] in seen:
+                    continue
+                seen.add(job["applyUrl"])
+                found.append(job)
+        except Exception as err:
+            errors.append(f"{keywords} {err}")
+    if not found and errors:
         item["status"] = "error"
-        item["error"] = str(err)[:240]
+        item["error"] = "; ".join(errors)[:240]
         return [], item
     item["jobCount"] = len(found)
+    item["warning"] = "; ".join(errors)[:240] if errors else None
     return found, item
 
 
@@ -103,21 +136,29 @@ def fetch_jooble(client: PoliteClient) -> tuple[list[dict], dict]:
         item["warning"] = "No Jooble country keys are set."
         return [], item
     found = []
+    seen = set()
     errors = []
     for code, key in keys.items():
         base, place = JOOBLE_SITES[code]
         url = base + key
-        status, _headers, body, _final = _post_json(client, url, {"keywords": "jobs", "location": place, "page": "1", "ResultOnPage": "50"})
-        if status != 200:
-            errors.append(f"{code} HTTP {status}")
-            continue
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError:
-            errors.append(f"{code} invalid JSON")
-            continue
-        for row in payload.get("jobs") or []:
-            found.append(_jooble_job(row, code))
+        for keywords in ROLE_QUERIES:
+            status, _headers, body, _final = _post_json(
+                client, url, {"keywords": keywords, "location": place, "page": "1", "ResultOnPage": "20"}
+            )
+            if status != 200:
+                errors.append(f"{code} {keywords} HTTP {status}")
+                continue
+            try:
+                payload = json.loads(body)
+            except json.JSONDecodeError:
+                errors.append(f"{code} {keywords} invalid JSON")
+                continue
+            for row in payload.get("jobs") or []:
+                job = _jooble_job(row, code)
+                if not job.get("applyUrl") or job["applyUrl"] in seen:
+                    continue
+                seen.add(job["applyUrl"])
+                found.append(job)
     if not found and errors:
         item["status"] = "error"
         item["error"] = "; ".join(errors)[:240]
@@ -235,7 +276,7 @@ def _make(title, company, url, posted, location, summary, salary, source_id, sou
         "postedAt": to_iso(posted),
         "location": location,
         "regions": regions_from_text(location),
-        "category": classify(title),
+        "category": classify(title, summary or ""),
         "level": level,
         "levelFrom": level_from,
         "snippet": snippet(summary or ""),

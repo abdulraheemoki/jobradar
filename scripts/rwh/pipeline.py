@@ -29,7 +29,7 @@ README_URLS = [
     "https://raw.githubusercontent.com/lukasz-madon/awesome-remote-job/main/README.md",
 ]
 UPSTREAM = "https://github.com/lukasz-madon/awesome-remote-job"
-PRIORITY = ["hr", "marketing", "education", "admin"]
+PRIORITY = ["hr", "marketing", "education", "admin", "finance", "data"]
 
 
 def main() -> None:
