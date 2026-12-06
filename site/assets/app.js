@@ -20,6 +20,16 @@
     ["unspecified", "Not specified"],
   ];
   const LEVEL_LABEL = Object.fromEntries(LEVELS);
+  const WORK_TYPES = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]];
+  const VISA_OPTIONS = [["yes", "Sponsors visas"], ["unknown", "Sponsorship not mentioned"], ["no", "No sponsorship"]];
+  const FALLBACK_COUNTRIES = [
+    {code: "gb", name: "United Kingdom"},
+    {code: "kw", name: "Kuwait"},
+    {code: "sa", name: "Saudi Arabia"},
+    {code: "ae", name: "United Arab Emirates"},
+    {code: "qa", name: "Qatar"},
+    {code: "ng", name: "Nigeria"},
+  ];
   const SECTION_PATH = {
     "articles-posts": "articles/",
     videos: "videos/",
@@ -40,6 +50,7 @@
     tools: "tools/",
     "law-finance": "law/",
     others: "others/",
+    "country-boards": "country-boards/",
   };
   const SOURCE_LABEL = {
     remotive: "Remotive",
@@ -50,7 +61,11 @@
     himalayas: "Himalayas",
     arbeitnow: "Arbeitnow",
     company: "Company career pages",
+    reed: "Reed",
+    adzuna: "Adzuna",
+    jooble: "Jooble",
   };
+  const COUNTRY_CODES = new Set(FALLBACK_COUNTRIES.map((country) => country.code));
   const BOARD_SOURCES = new Set(["remotive", "wwr", "workingnomads"]);
   const AGGREGATOR_SOURCES = new Set(["remoteok"]);
   const CONTENT_SECTIONS = new Set(["articles-posts", "newsletters", "podcasts", "videos"]);
@@ -154,8 +169,10 @@
           fetchJson("data/companies.json"),
         ]);
         await renderCompanies(app, meta, data);
-      } else if (page === "company") {
+      }       else if (page === "company") {
         await renderCompany(app);
+      } else if (page === "about") {
+        await renderAbout(app);
       } else {
         await renderSection(app);
       }
@@ -231,6 +248,7 @@
       tools: "Tools",
       "law-finance": "Law & finance",
       others: "Others",
+      "country-boards": "Country job boards",
     };
     return names[id] || id;
   }
@@ -257,8 +275,8 @@
       : "<p>Live roles will show here after the first refresh.</p>";
     app.innerHTML = shell(meta, "home",
       "<section class='hero'>" +
-      "<h1>Remote jobs, kept current.</h1>" +
-      "<p class='lede'>A phone-friendly hub of live remote roles and the classic remote-work directory. It leans toward HR, marketing, digital marketing, education, teaching, and student admin, including roles you can do from the UK.</p>" +
+      "<h1>Jobs, kept current.</h1>" +
+      "<p class='lede'>A phone-friendly hub of remote roles worldwide, plus on-site and hybrid roles in the UK, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. It still leans toward HR, marketing, education, and student admin.</p>" +
       "<form class='search panel' action='" + esc(href("jobs/")) + "' method='get'>" +
       "<label for='q'>Search roles, companies, or places</label>" +
       "<input id='q' name='q' type='search' placeholder='Marketing manager, tutor, student support'>" +
@@ -288,8 +306,8 @@
     const jobs = data.jobs || [];
     const sources = sourceOptions(jobs);
     app.innerHTML = shell(meta, "jobs",
-      "<h1>Live remote jobs</h1>" +
-      "<p class='lede'>Newest first. The same role on several boards is shown once, with a link back to each source. " +
+      "<h1>Live jobs</h1>" +
+      "<p class='lede'>Newest first. Remote roles from public feeds, plus on-site and hybrid roles in the UK, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. The same role on several boards is shown once. " +
       creditLine() + "</p>" +
       "<div class='panel'>" +
       "<label for='job-search'>Search</label>" +
@@ -304,6 +322,12 @@
       "<div class='chips' role='group' aria-labelledby='level-label' id='level-chips'>" +
       levelChipsHtml({}) +
       "</div>" +
+      "<p class='filter-label' id='work-label'>Work type</p>" +
+      "<div class='chips' role='group' aria-labelledby='work-label' id='work-chips'>" + multiChips("work", WORK_TYPES, {}) + "</div>" +
+      "<p class='filter-label' id='country-label'>Country</p>" +
+      "<div class='chips' role='group' aria-labelledby='country-label' id='country-chips'>" + countryChips((meta.countries || FALLBACK_COUNTRIES), {}) + "</div>" +
+      "<p class='filter-label' id='visa-label'>Visa sponsorship</p>" +
+      "<div class='chips' role='group' aria-labelledby='visa-label' id='visa-chips'>" + multiChips("visa", VISA_OPTIONS, {}) + "</div>" +
       "<div class='filters'>" +
       "<label>Region <select id='region'>" + regionOptions() + "</select></label>" +
       "<label>Source <select id='source'><option value=''>All sources</option>" + sources + "</select></label>" +
@@ -318,6 +342,9 @@
     const state = readJobParams();
     state.limit = 30;
     state.levels = state.levels || [];
+    state.work = state.work || [];
+    state.country = state.country || [];
+    state.visa = state.visa || [];
     const search = document.getElementById("job-search");
     const region = document.getElementById("region");
     const source = document.getElementById("source");
@@ -337,6 +364,7 @@
       writeJobParams(state);
       const matched = filterJobs(jobs, state);
       paintLevelChips(jobs, state);
+      paintChoiceChips(jobs, state);
       document.getElementById("results").textContent = matched.length + (matched.length === 1 ? " role" : " roles");
       document.getElementById("list").innerHTML = matched.length
         ? matched.slice(0, state.limit).map(jobCard).join("")
@@ -354,11 +382,20 @@
     document.getElementById("level-chips").addEventListener("click", (event) => {
       const chip = event.target.closest("[data-level]");
       if (!chip) return;
-      const id = chip.dataset.level;
-      if (state.levels.includes(id)) state.levels = state.levels.filter((item) => item !== id);
-      else state.levels.push(id);
+      toggleList(state, "levels", chip.dataset.level);
       state.limit = 30;
       paint();
+    });
+    ["work", "country", "visa"].forEach((field) => {
+      const box = document.getElementById(field + "-chips");
+      if (!box) return;
+      box.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-" + field + "]");
+        if (!chip) return;
+        toggleList(state, field, chip.dataset[field]);
+        state.limit = 30;
+        paint();
+      });
     });
     [search, region, source, posted].forEach((input) => {
       input.addEventListener("input", () => { state.limit = 30; paint(); });
@@ -371,6 +408,9 @@
       state.source = "";
       state.posted = "any";
       state.levels = [];
+      state.work = [];
+      state.country = [];
+      state.visa = [];
       state.limit = 30;
       search.value = "";
       region.value = "";
@@ -391,6 +431,9 @@
       state.source = next.source;
       state.posted = next.posted;
       state.levels = next.levels || [];
+      state.work = next.work || [];
+      state.country = next.country || [];
+      state.visa = next.visa || [];
       search.value = state.q;
       region.value = state.region;
       source.value = state.source;
@@ -410,6 +453,81 @@
   function normaliseLevels(levels) {
     const chosen = new Set(levels || []);
     return LEVELS.map(([id]) => id).filter((id) => chosen.has(id));
+  }
+
+  function toggleList(state, field, id) {
+    const current = state[field] || [];
+    state[field] = current.includes(id) ? current.filter((item) => item !== id) : current.concat(id);
+  }
+
+  function multiChips(field, options, counts) {
+    return options.map(([id, label]) => (
+      "<button type='button' class='chip' data-" + field + "='" + id + "' aria-pressed='false'>" +
+      esc(label) + " <span class='count'>" + esc(String(counts[id] || 0)) + "</span></button>"
+    )).join("");
+  }
+
+  function countryChips(countries, counts) {
+    return countries.map((country) => (
+      "<button type='button' class='chip' data-country='" + esc(country.code) + "' aria-pressed='false'>" +
+      esc(country.name) + " <span class='count'>" + esc(String(counts[country.code] || 0)) + "</span></button>"
+    )).join("");
+  }
+
+  function visaBucket(job) {
+    if (job.sponsorship === "no") return "no";
+    if (job.sponsorship === "yes" || job.ukSponsor) return "yes";
+    return "unknown";
+  }
+
+  function paintChoiceChips(jobs, state) {
+    const counts = choiceCounts(jobs, state);
+    paintGroup("#work-chips [data-work]", "work", state.work, counts.work);
+    paintGroup("#country-chips [data-country]", "country", state.country, counts.country);
+    paintGroup("#visa-chips [data-visa]", "visa", state.visa, counts.visa);
+  }
+
+  function paintGroup(selector, field, selected, counts) {
+    document.querySelectorAll(selector).forEach((chip) => {
+      const id = chip.dataset[field];
+      chip.setAttribute("aria-pressed", String((selected || []).includes(id)));
+      const count = chip.querySelector(".count");
+      if (count) count.textContent = String((counts && counts[id]) || 0);
+    });
+  }
+
+  function choiceCounts(jobs, state) {
+    const work = {remote: 0, hybrid: 0, onsite: 0};
+    const country = {};
+    const visa = {yes: 0, unknown: 0, no: 0};
+    jobs.forEach((job) => {
+      if (!matchesExcept(job, state, "work")) return;
+      work[job.workType || "remote"] = (work[job.workType || "remote"] || 0) + 1;
+    });
+    jobs.forEach((job) => {
+      if (!matchesExcept(job, state, "country")) return;
+      (job.countries || []).forEach((code) => { country[code] = (country[code] || 0) + 1; });
+    });
+    jobs.forEach((job) => {
+      if (!matchesExcept(job, state, "visa")) return;
+      const bucket = visaBucket(job);
+      visa[bucket] += 1;
+    });
+    return {work, country, visa};
+  }
+
+  function matchesExcept(job, state, skip) {
+    if (state.category && job.category !== state.category) return false;
+    if (state.levels && state.levels.length && !state.levels.includes(job.level || "unspecified")) return false;
+    if (skip !== "work" && state.work && state.work.length && !state.work.includes(job.workType || "remote")) return false;
+    if (skip !== "country" && state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
+    if (skip !== "visa" && state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
+    if (!regionMatch(job, state.region)) return false;
+    if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
+    if (!postedMatch(job, state.posted)) return false;
+    const query = (state.q || "").toLowerCase();
+    if (!query) return true;
+    return [job.title, job.company, job.location, job.snippet].join(" ").toLowerCase().includes(query);
   }
 
   function levelChipsHtml(counts) {
@@ -432,15 +550,7 @@
   function levelCounts(jobs, state) {
     const counts = Object.fromEntries(LEVELS.map(([id]) => [id, 0]));
     jobs.forEach((job) => {
-      if (state.category && job.category !== state.category) return;
-      if (!regionMatch(job, state.region)) return;
-      if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return;
-      if (!postedMatch(job, state.posted)) return;
-      const query = (state.q || "").toLowerCase();
-      if (query) {
-        const blob = [job.title, job.company, job.location, job.snippet].join(" ").toLowerCase();
-        if (!blob.includes(query)) return;
-      }
+      if (!matchesExcept(job, state, "level")) return;
       const level = job.level || "unspecified";
       if (counts[level] !== undefined) counts[level] += 1;
     });
@@ -481,6 +591,9 @@
       source: params.get("source") || "",
       posted: params.get("posted") || "any",
       levels: (params.get("level") || "").split(",").map((item) => item.trim()).filter((item) => LEVEL_LABEL[item]),
+      work: (params.get("work") || "").split(",").map((item) => item.trim()).filter((item) => WORK_TYPES.some(([id]) => id === item)),
+      country: (params.get("country") || "").split(",").map((item) => item.trim()).filter((item) => COUNTRY_CODES.has(item)),
+      visa: (params.get("visa") || "").split(",").map((item) => item.trim()).filter((item) => VISA_OPTIONS.some(([id]) => id === item)),
     };
   }
 
@@ -493,6 +606,9 @@
     if (state.posted && state.posted !== "any") params.set("posted", state.posted);
     const levels = normaliseLevels(state.levels);
     if (levels.length) params.set("level", levels.join(","));
+    if (state.work && state.work.length) params.set("work", state.work.join(","));
+    if (state.country && state.country.length) params.set("country", state.country.join(","));
+    if (state.visa && state.visa.length) params.set("visa", state.visa.join(","));
     const query = params.toString();
     const next = location.pathname + (query ? "?" + query : "");
     if (next !== location.pathname + location.search) history.replaceState(null, "", next);
@@ -503,6 +619,9 @@
     return jobs.filter((job) => {
       if (state.category && job.category !== state.category) return false;
       if (state.levels && state.levels.length && !state.levels.includes(job.level || "unspecified")) return false;
+      if (state.work && state.work.length && !state.work.includes(job.workType || "remote")) return false;
+      if (state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
+      if (state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
       if (!regionMatch(job, state.region)) return false;
       if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
       if (!postedMatch(job, state.posted)) return false;
@@ -554,7 +673,7 @@
     const snippet = job.snippet ? "<p class='snippet'>" + esc(job.snippet) + "</p>" : "";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + company + " · " + locationHtml(job.location) + "</div>" +
@@ -610,6 +729,25 @@
     return "<span class='level level-" + esc(level) + "'>" + esc(LEVEL_LABEL[level] || "Not specified") + "</span>";
   }
 
+  function workBadge(job) {
+    const labels = {remote: "Remote", hybrid: "Hybrid", onsite: "On-site"};
+    const type = job.workType || "remote";
+    return "<span class='level'>" + esc(labels[type] || "On-site") + "</span>";
+  }
+
+  function visaBadges(job) {
+    let html = "";
+    if (job.ukSponsor) {
+      html += "<span class='badge good' title='The employer name matches the UK Home Office register of licensed sponsors. Check with the employer that this role is sponsored.'>Licensed UK sponsor</span>";
+    }
+    if (job.sponsorship === "yes") html += "<span class='badge good'>Sponsors visas</span>";
+    if (job.sponsorship === "no") html += "<span class='badge bad'>No sponsorship</span>";
+    if (job.gulfNote && job.sponsorship !== "yes") {
+      html += "<span class='badge warn' title='Employers in Kuwait, Saudi Arabia, the UAE and Qatar usually arrange the work visa for expatriate hires. This posting does not say that explicitly, so it is not badged as sponsoring.'>Gulf note</span>";
+    }
+    return html;
+  }
+
   function creditLine() {
     return "Sources: <a href='https://remotive.com/'>Remotive</a>, <a href='https://remoteok.com/'>Remote OK</a>, <a href='https://weworkremotely.com/'>We Work Remotely</a>, <a href='https://www.workingnomads.com/jobs'>Working Nomads</a>, <a href='https://jobicy.com/'>Jobicy</a>, <a href='https://himalayas.app/'>Himalayas</a>, <a href='https://www.arbeitnow.com/'>Arbeitnow</a>, and company career pages.";
   }
@@ -617,7 +755,7 @@
   async function renderCompanies(app, meta, data) {
     const companies = data.companies || [];
     app.innerHTML = shell(meta, "companies",
-      "<h1>Companies that hire remotely</h1>" +
+      "<h1>Companies</h1>" +
       "<p class='lede'>" + esc(String(meta.companiesWithFeed || 0)) + " companies publish openings through a public career-page feed. " +
       esc(String(meta.companiesWithOpenRoles || 0)) + " of them have roles open right now. The others keep their description and careers link.</p>" +
       "<div class='panel filters'>" +
@@ -778,12 +916,30 @@
     const place = job.workplace === "remote" ? "Remote" : job.workplace === "hybrid" ? "Hybrid" : job.workplace === "onsite" ? "On-site" : "Workplace not listed";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + esc(place) + " · " + locationHtml(job.location) + "</div>" +
       "<div class='job-actions'><a class='button small' href='" + esc(safeUrl(job.applyUrl)) + "' rel='noopener' target='_blank'>Apply on " + esc(company.name) +
       "<span class='sr-only'> (opens in a new tab)</span></a></div></li>"
+    );
+  }
+
+  async function renderAbout(app) {
+    const meta = await fetchJson("data/meta.json");
+    app.innerHTML = shell(meta, "about",
+      "<h1>How this works</h1>" +
+      "<p class='lede'>Remote Work Hub lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. Adding another country means one entry in the pipeline’s country list.</p>" +
+      "<h2>Where the jobs come from</h2>" +
+      "<p>Live roles come only from official APIs and feeds that allow reuse, and from public company career-page APIs (Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio). Apply buttons open the original posting. Boards without a permitted feed, including Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag, are links only.</p>" +
+      "<p>Reed, Adzuna, and Jooble are wired up and stay empty until their API keys are added as GitHub Actions secrets. Careerjet’s publisher terms do not allow building a separate job database, so it is not used. Find a job (DWP) has no public feed for republishing listings.</p>" +
+      "<h2>Visa sponsorship</h2>" +
+      "<p><strong>Licensed UK sponsor</strong> means the employer’s name matches the <a href='https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers'>Home Office Register of Licensed Sponsors</a> (Worker and Temporary Worker), published under the Open Government Licence. The match is the full name after removing words such as Ltd and Limited, or a single-word brand plus Bank, Payments, Technologies, Services, Airways, or University. A shared word inside a longer name is not enough. A match does not mean this particular role comes with a certificate of sponsorship.</p>" +
+      "<p><strong>Sponsors visas</strong> means the posting itself says sponsorship is available, for example “visa sponsorship”, “Skilled Worker visa”, or “relocation and visa support”.</p>" +
+      "<p><strong>No sponsorship</strong> means the posting says sponsorship is not available, or that it is only for people who already have the right to work, or for UK nationals only.</p>" +
+      "<p>If none of that is said, the role is “Sponsorship not mentioned”. In Kuwait, Saudi Arabia, the UAE, and Qatar, employers usually arrange the work visa for expatriate hires. That is noted on the card, and the role is still not badged as sponsoring unless the posting says so.</p>" +
+      "<p class='note'>Confirm sponsorship, eligibility, and the location with the employer before you apply. This site is a reading aid, not immigration advice.</p>" +
+      "<p>The sponsor register is refreshed about once a week. Last updated <time data-updated>" + esc(formatUpdated(meta.updatedAt)) + "</time>.</p>"
     );
   }
 

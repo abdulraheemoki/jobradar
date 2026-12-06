@@ -6,7 +6,7 @@ from pathlib import Path
 
 PAGES = [
     ("index.html", "home", None, "Remote Work Hub", 0),
-    ("jobs/index.html", "jobs", None, "Live remote jobs · Remote Work Hub", 1),
+    ("jobs/index.html", "jobs", None, "Live jobs · Remote Work Hub", 1),
     ("companies/index.html", "companies", None, "Companies · Remote Work Hub", 1),
     ("company/index.html", "company", None, "Company · Remote Work Hub", 1),
     ("articles/index.html", "section", "articles-posts", "Articles & posts · Remote Work Hub", 1),
@@ -27,6 +27,8 @@ PAGES = [
     ("tools/index.html", "section", "tools", "Tools · Remote Work Hub", 1),
     ("law/index.html", "section", "law-finance", "Law & finance · Remote Work Hub", 1),
     ("others/index.html", "section", "others", "Others · Remote Work Hub", 1),
+    ("country-boards/index.html", "section", "country-boards", "Country job boards · Remote Work Hub", 1),
+    ("about/index.html", "about", None, "How this works · Remote Work Hub", 1),
     ("s/index.html", "section", None, "Directory · Remote Work Hub", 1),
 ]
 
@@ -52,6 +54,8 @@ SITEMAP_PATHS = [
     "tools/",
     "law/",
     "others/",
+    "country-boards/",
+    "about/",
 ]
 
 
@@ -61,9 +65,9 @@ def write_pages(site: Path) -> None:
         root = "../" * depth if depth else "./"
         section_attr = f' data-section="{section}"' if section else ""
         heading = {
-            "home": "Remote jobs, kept current.",
-            "jobs": "Live remote jobs",
-            "companies": "Companies that hire remotely",
+            "home": "Jobs, kept current.",
+            "jobs": "Live jobs",
+            "companies": "Companies",
             "company": "Company",
         }.get(page, title.split(" · ")[0])
         def current(name: str) -> str:
@@ -74,7 +78,7 @@ def write_pages(site: Path) -> None:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Live remote jobs and the remote-work directory. Built for a UK search across HR, marketing, education, teaching, and student admin, and updated on its own.">
+<meta name="description" content="Live remote, hybrid, and on-site jobs, plus the remote-work directory. Built for a search across the UK, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria.">
 <meta name="theme-color" content="#122421">
 <title>{title}</title>
 <link rel="icon" href="{prefix}assets/favicon.svg" type="image/svg+xml">
@@ -96,6 +100,7 @@ def write_pages(site: Path) -> None:
 <a href="{root}jobs/"{current("jobs")}>Jobs</a>
 <a href="{root}companies/"{current("companies")}>Companies</a>
 <a href="{root}#directory">Directory</a>
+<a href="{root}about/"{current("about")}>How it works</a>
 </nav>
 </header>
 <main id="content" class="page"><div class="wrap" id="app">

@@ -35,10 +35,11 @@ class PoliteClient:
         limit: int = 2_000_000,
         accept: str = "*/*",
         method: str = "GET",
+        extra_headers: dict | None = None,
     ) -> tuple[int, dict[str, str], bytes, str]:
         host = urllib.parse.urlparse(url).hostname or ""
         self._reserve(host)
-        status, headers, body, final = self._once(url, timeout, limit, accept, method)
+        status, headers, body, final = self._once(url, timeout, limit, accept, method, extra_headers)
         if status in (429, 502, 503):
             retry = 2.0
             ra = headers.get("Retry-After") or headers.get("retry-after")
@@ -48,7 +49,7 @@ class PoliteClient:
                 except ValueError:
                     retry = 2.0
             time.sleep(retry)
-            status, headers, body, final = self._once(url, timeout, limit, accept, method)
+            status, headers, body, final = self._once(url, timeout, limit, accept, method, extra_headers)
         return status, headers, body, final
 
     def _once(
@@ -58,14 +59,18 @@ class PoliteClient:
         limit: int,
         accept: str,
         method: str,
+        extra_headers: dict | None = None,
     ) -> tuple[int, dict[str, str], bytes, str]:
+        header_map = {
+            "User-Agent": self.user_agent,
+            "Accept": accept,
+        }
+        if extra_headers:
+            header_map.update(extra_headers)
         req = urllib.request.Request(
             url,
             method=method,
-            headers={
-                "User-Agent": self.user_agent,
-                "Accept": accept,
-            },
+            headers=header_map,
         )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:

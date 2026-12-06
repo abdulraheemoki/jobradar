@@ -9,7 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from rwh.companies import company_slug, sync_companies
+from rwh.companies import company_slug, sync_companies, sync_extra_employers
+from rwh.countries import COUNTRIES, COUNTRY_BOARDS, EXTRA_EMPLOYERS
+from rwh.keyed_feeds import fetch_keyed
+from rwh.sponsors import load_sponsor_names, mark_uk_sponsors
 from rwh.content import discover_feeds
 from rwh.http_client import PoliteClient, as_text
 from rwh.jobs import directory_skips, fetch_all
@@ -67,12 +70,23 @@ def main() -> None:
         row["linkStatus"] = (link_cache.get(row["careersUrl"]) or {}).get("status", row.get("linkStatus") or "unknown")
 
     board_jobs = apply_source_cache(fresh_jobs, source_report)
+    keyed_jobs, keyed_report = fetch_keyed(client)
+    source_report.extend(keyed_report)
+    board_jobs.extend(keyed_jobs)
+    extra_entries, extra_index, extra_failures = sync_extra_employers(client, EXTRA_EMPLOYERS)
+    companies.extend(extra_entries)
+    company_index.extend(extra_index)
+    company_failures.extend(extra_failures)
     company_feed_jobs = []
     for entry in companies:
         feed = entry.get("feed") or {}
-        company_feed_jobs.extend(feed.get("allRemote") or [])
+        company_feed_jobs.extend(feed.get("feedJobs") or feed.get("allRemote") or [])
     merged = dedupe([*board_jobs, *company_feed_jobs])
     attach_companies(merged, company_index)
+    sponsor_names, sponsor_warning = load_sponsor_names(client, CACHE / "sponsors.json")
+    uk_sponsor_jobs = mark_uk_sponsors(merged, sponsor_names)
+    for entry in companies:
+        mark_uk_sponsors((entry.get("feed") or {}).get("jobs") or [], sponsor_names)
     highlights = pick_highlights(merged)
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -102,7 +116,7 @@ def main() -> None:
         "companyCount": len(company_index),
         "companiesWithFeed": companies_with_feed,
         "companiesWithOpenRoles": companies_with_roles,
-        "directoryCount": sum(section["entryCount"] for section in sections),
+        "directoryCount": sum(section["entryCount"] for section in sections) + len(COUNTRY_BOARDS),
         "sources": source_report,
         "skipped": directory_skips(sections),
         "failures": [
@@ -111,9 +125,29 @@ def main() -> None:
             if item.get("error")
         ] + company_failures[:40],
         "highlights": highlights,
-        "schedule": "Every 6 hours, plus manual runs from GitHub Actions.",
+        "countries": [{"code": item["code"], "name": item["name"]} for item in COUNTRIES],
+        "ukSponsorJobs": uk_sponsor_jobs,
+        "sponsorRegister": "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers",
+        "sponsorWarning": sponsor_warning,
+        "schedule": "Every 6 hours, plus manual runs from GitHub Actions. The UK sponsor register refreshes weekly.",
     }
     catalog = public_catalog(sections)
+    catalog.append({
+        "id": "country-boards",
+        "title": "Country job boards",
+        "sourceTitle": "Country job boards",
+        "entryCount": len(COUNTRY_BOARDS),
+        "entries": [
+            {
+                "name": board["name"],
+                "url": board["url"],
+                "description": f"{board['description']} ({board['place']})",
+                "linkStatus": "unknown",
+            }
+            for board in COUNTRY_BOARDS
+        ],
+        "groups": [],
+    })
     write_json(SITE / "data" / "meta.json", meta)
     write_json(SITE / "data" / "catalog.json", {"updatedAt": now, "upstream": UPSTREAM, "license": "CC0-1.0", "sections": catalog})
     write_json(SITE / "data" / "jobs.json", {"updatedAt": now, "jobs": slim_jobs(merged)})
@@ -281,6 +315,11 @@ def slim_company_job(job: dict) -> dict:
         "regions": job.get("regions") or [],
         "category": job.get("category") or "other",
         "level": job.get("level") or "unspecified",
+        "workType": job.get("workType") or "onsite",
+        "countries": job.get("countries") or [],
+        "sponsorship": job.get("sponsorship") or "unknown",
+        "ukSponsor": bool(job.get("ukSponsor")),
+        "gulfNote": bool(job.get("gulfNote")),
         "workplace": job.get("workplace") or "unspecified",
         "provider": job.get("provider"),
     }
@@ -304,6 +343,11 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "regions": job.get("regions") or [],
                 "category": job.get("category") or "other",
                 "level": job.get("level") or "unspecified",
+                "workType": job.get("workType") or "remote",
+                "countries": job.get("countries") or [],
+                "sponsorship": job.get("sponsorship") or "unknown",
+                "ukSponsor": bool(job.get("ukSponsor")),
+                "gulfNote": bool(job.get("gulfNote")),
                 "snippet": job.get("snippet") or "",
                 "salary": clean_salary(job.get("salary")),
                 "sources": _public_sources(job),

@@ -85,6 +85,12 @@ def _merge(group: list[dict], key: str) -> dict:
     salary = clean_salary(next((job.get("salary") for job in group if job.get("salary")), None))
     level = _pick_level(group)
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+    countries = list(primary.get("countries") or [])
+    if not countries:
+        for job in group:
+            if job.get("countries"):
+                countries = list(job["countries"])
+                break
     return {
         "id": f"j{digest}",
         "title": primary.get("title") or "Untitled role",
@@ -95,10 +101,23 @@ def _merge(group: list[dict], key: str) -> dict:
         "regions": regions,
         "category": category,
         "level": level,
+        "workType": primary.get("workType") or "remote",
+        "countries": countries,
+        "sponsorship": _pick_sponsorship(group),
+        "gulfNote": bool(primary.get("gulfNote")),
         "snippet": snippet,
         "salary": salary,
         "sources": sources,
     }
+
+
+def _pick_sponsorship(group: list[dict]) -> str:
+    values = {job.get("sponsorship") or "unknown" for job in group}
+    if "no" in values:
+        return "no"
+    if "yes" in values:
+        return "yes"
+    return "unknown"
 
 
 def _pick_level(group: list[dict]) -> str:

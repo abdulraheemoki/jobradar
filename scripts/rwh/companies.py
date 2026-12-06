@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
+from rwh.countries import annotate_job, select_company_feed
 from rwh.classify import classify, classify_level, clean_location, regions_from_text, snippet, to_iso
 from rwh.http_client import PoliteClient, as_text
 
@@ -256,6 +257,9 @@ def sync_companies(
         restored = bool(jobs and isinstance(jobs[0], dict) and jobs[0].get("sourceId") == "company")
         if restored:
             normalised = jobs
+            for job in normalised:
+                if not job.get("workType"):
+                    annotate_job(job)
         else:
             normalised = [_normalise_company_job(job, entry["name"]) for job in jobs]
             normalised = [job for job in normalised if job.get("title") and job.get("applyUrl")]
@@ -282,7 +286,8 @@ def sync_companies(
             "truncated": open_roles > len(shown),
             "error": error,
             "jobs": shown,
-            "allRemote": [job for job in normalised if job.get("workplace") == "remote"][:25],
+            "allRemote": [job for job in normalised if job.get("workType") == "remote"][:25],
+            "feedJobs": select_company_feed(normalised),
         }
         row = {
             "id": slug,
@@ -401,7 +406,7 @@ def _normalise_company_job(job: dict, company: str) -> dict:
     text = f"{job.get('title') or ''} {job.get('department') or ''}"
     clean_title = " ".join((job.get("title") or "").split())
     level, level_from = classify_level(clean_title, job.get("summary") or "", job.get("sourceLevel") or "")
-    return {
+    result = {
         "title": clean_title,
         "company": company,
         "applyUrl": job.get("applyUrl") or "",
@@ -417,7 +422,65 @@ def _normalise_company_job(job: dict, company: str) -> dict:
         "sourceId": "company",
         "sourceName": company,
         "provider": job.get("provider"),
+        "summary": job.get("summary") or "",
     }
+    annotate_job(result)
+    result.pop("summary", None)
+    return result
+
+
+def sync_extra_employers(client: PoliteClient, specs: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """Fetch a short verified list of extra employers. Failures are logged and skipped."""
+    entries = []
+    index = []
+    failures = []
+    for spec in specs:
+        try:
+            raw = fetch_provider_jobs(client, spec["provider"], spec["token"])
+        except Exception as err:
+            failures.append({"company": spec["name"], "provider": spec["provider"], "error": str(err)[:200]})
+            continue
+        normalised = [
+            _normalise_company_job(job, spec["name"])
+            for job in raw
+            if job.get("title") and job.get("applyUrl")
+        ]
+        normalised.sort(key=lambda job: job.get("postedAt") or "", reverse=True)
+        remote_count = sum(1 for job in normalised if job.get("workType") == "remote")
+        shown = normalised[:60]
+        record = {
+            "provider": spec["provider"],
+            "status": "ok",
+            "openRoles": len(normalised),
+            "remoteRoles": remote_count,
+            "shown": len(shown),
+            "truncated": len(normalised) > len(shown),
+            "error": None,
+            "jobs": shown,
+            "feedJobs": select_company_feed(normalised),
+        }
+        entry = {
+            "id": spec["id"],
+            "name": spec["name"],
+            "description": spec.get("description") or "",
+            "url": spec["url"],
+            "linkStatus": "unknown",
+            "feed": record,
+        }
+        row = {
+            "id": spec["id"],
+            "name": spec["name"],
+            "description": spec.get("description") or "",
+            "careersUrl": spec["url"],
+            "linkStatus": "unknown",
+            "provider": spec["provider"],
+            "feedStatus": "ok",
+            "openRoles": len(normalised),
+            "remoteRoles": remote_count,
+        }
+        entries.append(entry)
+        index.append(row)
+    return entries, index, failures
 
 
 def _raise_for_status(status: int, provider: str, token: str) -> None:
@@ -429,8 +492,9 @@ def _raise_for_status(status: int, provider: str, token: str) -> None:
 
 def _greenhouse(client: PoliteClient, token: str) -> list[dict]:
     status, _headers, body, _final = client.get(
-        f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=false",
-        timeout=30,
+        f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true",
+        timeout=45,
+        limit=16_000_000,
         accept="application/json",
     )
     _raise_for_status(status, "greenhouse", token)
@@ -446,7 +510,7 @@ def _greenhouse(client: PoliteClient, token: str) -> list[dict]:
                 "location": location,
                 "workplace": _workplace_from_location(location),
                 "department": "",
-                "summary": "",
+                "summary": _plain_excerpt(row.get("content"), 4000),
                 "provider": "Greenhouse",
             }
         )
@@ -562,7 +626,7 @@ def _workable_jobs(payload: dict) -> list[dict]:
                 "location": location,
                 "workplace": place,
                 "department": row.get("department") or "",
-                "summary": "",
+                "summary": _plain_excerpt(row.get("description") or "", 4000),
                 "provider": "Workable",
             }
         )
@@ -595,7 +659,7 @@ def _breezy(client: PoliteClient, token: str) -> list[dict]:
                 "location": location,
                 "workplace": place,
                 "department": row.get("department") or "",
-                "summary": "",
+                "summary": _plain_excerpt(row.get("description") or "", 4000),
                 "provider": "Breezy",
             }
         )
@@ -670,7 +734,7 @@ def _recruitee(client: PoliteClient, token: str) -> list[dict]:
                 "location": location,
                 "workplace": place,
                 "department": row.get("department") or "",
-                "summary": "",
+                "summary": _plain_excerpt(row.get("description") or row.get("requirements") or "", 4000),
                 "provider": "Recruitee",
             }
         )
@@ -715,7 +779,7 @@ def _personio(client: PoliteClient, base: str) -> list[dict]:
     return jobs
 
 
-def _plain_excerpt(value, limit: int = 1500) -> str:
+def _plain_excerpt(value, limit: int = 4000) -> str:
     text = snippet(value or "", limit)
     if text.endswith("…") and len(text) > limit - 5:
         return text[:-1].rstrip()
@@ -726,7 +790,13 @@ def _workplace_from_location(location: str) -> str:
     text = (location or "").lower()
     if re.search(r"\bhybrid\b", text):
         return "hybrid"
-    if re.search(r"\b(remote|anywhere|worldwide|work from home|distributed)\b", text):
+    has_remote = re.search(r"\b(remote|anywhere|worldwide|work from home|distributed)\b", text)
+    if has_remote:
+        # "London or Remote" is a choice of office or home, not a worldwide remote role.
+        office = re.sub(r"\b(remote|anywhere|worldwide|work from home|distributed)\b", " ", text)
+        office = re.sub(r"\b(uk|u\.k\.|united kingdom)\b", " ", office)
+        if re.search(r"\b(or|/)\s*remote\b|\bremote\s*(or|/)\b", text) and re.search(r"[a-z]", office):
+            return "hybrid"
         return "remote"
     if text.strip():
         return "onsite"

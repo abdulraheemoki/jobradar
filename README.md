@@ -1,6 +1,6 @@
 # Remote Work Hub
 
-A public, phone-friendly site of live remote jobs and the [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) directory.
+A public, phone-friendly site of live jobs and the [awesome-remote-job](https://github.com/lukasz-madon/awesome-remote-job) directory. The name and the address stay Remote Work Hub. The jobs are no longer remote-only: remote roles stay, and on-site and hybrid roles are included for the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria.
 
 Live site: [https://abdulraheemoki.github.io/remote-work-hub/](https://abdulraheemoki.github.io/remote-work-hub/)
 
@@ -26,7 +26,23 @@ Live roles are taken only from official public APIs and RSS feeds that allow reu
 - [Himalayas](https://himalayas.app/) API
 - [Arbeitnow](https://www.arbeitnow.com/) API, including the UK board
 
-Company openings come from public Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio job boards when a company publishes one. Apply buttons open the original posting.
+Company openings come from public Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio job boards when a company publishes one. Remote roles are kept. On-site and hybrid roles are kept when the location is in one of the countries above. Apply buttons open the original posting.
+
+Reed, Adzuna, and Jooble are built in and add nothing until a key is stored as a GitHub Actions secret. The refresh skips them cleanly when the secret is missing.
+
+| Secret | What it unlocks | Where to get a free key |
+| --- | --- | --- |
+| `REED_API_KEY` | UK jobs from Reed | [Reed Jobseeker API](https://www.reed.co.uk/developers/jobseeker) |
+| `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` | UK jobs from Adzuna | [Adzuna API signup](https://developer.adzuna.com/signup) |
+| `JOOBLE_API_KEYS` | One JSON object, for example `{"gb":"...","ae":"...","sa":"...","qa":"...","kw":"...","ng":"..."}` | A separate free key on each country’s page: [UK](https://uk.jooble.org/api/about), [UAE](https://ae.jooble.org/api/about), [Saudi Arabia](https://sa.jooble.org/api/about), [Qatar](https://qa.jooble.org/api/about), [Kuwait](https://kw.jooble.org/api/about), [Nigeria](https://ng.jooble.org/api/about) |
+| `JOOBLE_API_KEY_GB`, `JOOBLE_API_KEY_AE`, `JOOBLE_API_KEY_SA`, `JOOBLE_API_KEY_QA`, `JOOBLE_API_KEY_KW`, `JOOBLE_API_KEY_NG` | The same Jooble feeds, one secret per country | Same pages as above |
+| `JOOBLE_API_KEY` | Jooble’s UK feed only | [UK Jooble API](https://uk.jooble.org/api/about) |
+
+Add the secret under **Settings → Secrets and variables → Actions**, then run **Refresh and deploy**. Adzuna asks that each listing be credited to Adzuna, which the apply link does. Jooble allows the results to be shown on your own site. Reed’s jobseeker key is free; the apply link goes back to Reed.
+
+Careerjet is not used: its publisher terms do not allow a separate job database. Find a job (DWP), Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag have no sanctioned feed for republishing, so they are links on the Country job boards page.
+
+The UK **Licensed sponsor** badge uses the [Home Office Register of Licensed Sponsors](https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers) (Open Government Licence). The workflow refreshes that file about once a week.
 
 Boards that do not offer a permitted feed, including Upwork and Wellfound, stay as directory cards. The site does not scrape them.
 

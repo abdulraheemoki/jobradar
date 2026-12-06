@@ -10,6 +10,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rwh.classify import classify, classify_level, clean_location, clean_salary, regions_from_text, salary_text
+from rwh.countries import annotate_job, sponsorship_from_text
+from rwh.merge import dedupe
+from rwh.sponsors import mark_uk_sponsors
+from rwh.companies import _workplace_from_location
+from rwh.jobs import _job
 from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
 
@@ -107,6 +112,91 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(regions_from_text(""), ["Unspecified"])
         self.assertIn("Europe", regions_from_text("Berlin, Germany"))
         self.assertIn("United States", regions_from_text("San Francisco, CA"))
+
+
+class CountryTests(unittest.TestCase):
+    def test_countries_and_sponsorship(self):
+        remote = annotate_job({"title": "Engineer", "location": "Worldwide", "workplace": "remote", "regions": ["Worldwide"], "summary": ""})
+        self.assertEqual(remote["workType"], "remote")
+        self.assertIn("ae", remote["countries"])
+        self.assertFalse(remote["gulfNote"])
+        uk = annotate_job({"title": "Nurse", "location": "London, United Kingdom", "workplace": "onsite", "regions": ["United Kingdom"], "summary": "Visa sponsorship available."})
+        self.assertEqual(uk["workType"], "onsite")
+        self.assertEqual(uk["countries"], ["gb"])
+        self.assertEqual(uk["sponsorship"], "yes")
+        self.assertEqual(sponsorship_from_text("UK nationals only"), "no")
+        self.assertEqual(sponsorship_from_text("We will sponsor a Skilled Worker visa."), "yes")
+        self.assertEqual(sponsorship_from_text("Visa sponsorship available but must already have the right to work."), "no")
+        self.assertEqual(sponsorship_from_text("We cannot provide visa sponsorship for this role."), "no")
+        self.assertEqual(sponsorship_from_text("This role does not offer visa sponsorship."), "no")
+        self.assertTrue(annotate_job({"title": "Banker", "location": "Dubai", "workplace": "onsite", "regions": [], "summary": ""})["gulfNote"])
+        self.assertFalse(annotate_job({"title": "Analyst", "location": "United Kingdom, United States, United Arab Emirates", "workplace": "remote", "regions": ["Worldwide"], "summary": ""})["gulfNote"])
+        self.assertEqual(annotate_job({"title": "Nurse", "location": "New England", "workplace": "onsite", "regions": ["United States"], "summary": ""})["countries"], [])
+        self.assertEqual(annotate_job({"title": "Nurse", "location": "London, Ontario", "workplace": "onsite", "regions": [], "summary": ""})["countries"], [])
+        self.assertEqual(annotate_job({"title": "Nurse", "location": "New South Wales", "workplace": "onsite", "regions": [], "summary": ""})["countries"], [])
+        self.assertEqual(_workplace_from_location("Cardiff, London or Remote (UK)"), "hybrid")
+        self.assertEqual(_workplace_from_location("Remote (UK)"), "remote")
+        self.assertEqual(_workplace_from_location("London"), "onsite")
+        listed = _job("Engineer", "Acme", "https://example.com/j", None, "Anywhere in the World", "Engineer", "Visa sponsorship available.", None)
+        self.assertEqual(listed["workType"], "remote")
+        self.assertIn("qa", listed["countries"])
+        self.assertEqual(listed["sponsorship"], "yes")
+        self.assertNotIn("summary", listed)
+        merged = dedupe([{
+            "title": "Nurse",
+            "company": "Acme Hospital",
+            "applyUrl": "https://example.com/nurse",
+            "sourceId": "company",
+            "sourceName": "Acme Hospital",
+            "workType": "onsite",
+            "countries": ["gb"],
+            "sponsorship": "yes",
+            "gulfNote": False,
+            "postedAt": "2026-01-02T00:00:00Z",
+            "location": "London",
+            "regions": ["United Kingdom"],
+            "category": "other",
+            "level": "mid",
+        }, {
+            "title": "Nurse",
+            "company": "Acme Hospital",
+            "applyUrl": "https://example.com/other",
+            "sourceId": "remotive",
+            "sourceName": "Remotive",
+            "workType": "remote",
+            "countries": ["gb"],
+            "sponsorship": "no",
+            "gulfNote": False,
+            "postedAt": "2026-01-01T00:00:00Z",
+            "location": "London",
+            "regions": ["United Kingdom"],
+            "category": "other",
+            "level": "mid",
+        }])
+        self.assertEqual(merged[0]["workType"], "remote")
+        self.assertEqual(merged[0]["sponsorship"], "no")
+        self.assertEqual(merged[0]["countries"], ["gb"])
+        named = [
+            {"company": "Monzo"},
+            {"company": "Wise"},
+            {"company": "GoCardless"},
+            {"company": "Stripe"},
+            {"company": "Acme Widgets"},
+        ]
+        mark_uk_sponsors(named, {
+            "monzo bank",
+            "wise children",
+            "wise financial services",
+            "gocardless",
+            "stripe payments",
+            "stripe consulting",
+            "acme widgets",
+        })
+        self.assertTrue(named[0]["ukSponsor"])
+        self.assertFalse(named[1]["ukSponsor"])
+        self.assertTrue(named[2]["ukSponsor"])
+        self.assertTrue(named[3]["ukSponsor"])
+        self.assertTrue(named[4]["ukSponsor"])
 
 
 class CleanupTests(unittest.TestCase):

@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from typing import Callable
 from urllib.parse import quote
 
+from rwh.countries import annotate_job
 from rwh.classify import (
     classify,
     classify_level,
@@ -422,7 +423,7 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
     location = clean_location(location)
     clean_title = " ".join((title or "").split())
     level, level_from = classify_level(clean_title, summary or "", source_level or "")
-    return {
+    job = {
         "title": clean_title,
         "company": " ".join((company or "Company not listed").split()),
         "applyUrl": url,
@@ -435,7 +436,11 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
         "snippet": snippet(summary or ""),
         "salary": clean_salary(salary),
         "workplace": "remote",
+        "summary": summary or "",
     }
+    annotate_job(job)
+    job.pop("summary", None)
+    return job
 
 
 def _jobicy_level(*values) -> str:
