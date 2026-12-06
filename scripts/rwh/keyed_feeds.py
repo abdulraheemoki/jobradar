@@ -44,13 +44,9 @@ JOOBLE_SITES = {
 
 
 def fetch_keyed(client: PoliteClient) -> tuple[list[dict], list[dict]]:
-    jobs: list[dict] = []
-    report: list[dict] = []
-    for fetcher in (fetch_reed, fetch_adzuna, fetch_jooble):
-        batch, item = fetcher(client)
-        jobs.extend(batch)
-        report.append(item)
-    return jobs, report
+    """Reed only. Adzuna and Jooble republish other sites' ads and are not called."""
+    batch, item = fetch_reed(client)
+    return batch, [item]
 
 
 def fetch_reed(client: PoliteClient) -> tuple[list[dict], dict]:

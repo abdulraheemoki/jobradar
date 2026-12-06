@@ -56,7 +56,6 @@ EXTRA_EMPLOYERS = [
     {"id": "deliveroo", "name": "Deliveroo", "provider": "greenhouse", "token": "deliveroo", "url": "https://careers.deliveroo.co.uk/", "description": "UK-founded delivery company."},
     {"id": "careem", "name": "Careem", "provider": "greenhouse", "token": "careem", "url": "https://www.careem.com/careers", "description": "Ride-hailing company based in Dubai."},
     {"id": "moniepoint", "name": "Moniepoint", "provider": "greenhouse", "token": "moniepoint", "url": "https://moniepoint.com/careers", "description": "Nigerian business-banking company."},
-    {"id": "wise", "name": "Wise", "provider": "greenhouse", "token": "wise", "url": "https://wise.com/careers", "description": "UK money-transfer company."},
     {"id": "gocardless", "name": "GoCardless", "provider": "greenhouse", "token": "gocardless", "url": "https://gocardless.com/careers", "description": "UK payments company."},
     {"id": "andela", "name": "Andela", "provider": "ashby", "token": "andela", "url": "https://www.andela.com/careers", "description": "Engineering talent company with a UK presence."},
     {"id": "kuda", "name": "Kuda", "provider": "workable", "token": "kuda", "url": "https://www.kuda.com/careers", "description": "Nigerian digital bank."},
@@ -69,20 +68,20 @@ EXTRA_EMPLOYERS = [
 
 # Boards without a feed we are allowed to copy. Shown as links only.
 COUNTRY_BOARDS = [
-    {"name": "Reed", "url": "https://www.reed.co.uk/", "description": "Major UK job board. A free Jobseeker API key can add live listings.", "place": "United Kingdom"},
-    {"name": "Adzuna", "url": "https://www.adzuna.co.uk/", "description": "UK job search. Live listings need a free Adzuna app id and key, with Adzuna credited on each role.", "place": "United Kingdom"},
+    {"name": "Reed", "url": "https://www.reed.co.uk/", "description": "Major UK job board. Live listings are copied when a Reed API key is set. Employers post the ads.", "place": "United Kingdom"},
+    {"name": "Adzuna", "url": "https://www.adzuna.co.uk/", "description": "UK job search. Not copied: it republishes ads from other sites.", "place": "United Kingdom"},
     {"name": "Find a job", "url": "https://findajob.dwp.gov.uk/", "description": "UK government job search. No public feed for republishing listings was found.", "place": "United Kingdom"},
-    {"name": "Jooble UK", "url": "https://uk.jooble.org/", "description": "Job search that covers the UK. A free country API key can add live listings.", "place": "United Kingdom"},
+    {"name": "Jooble UK", "url": "https://uk.jooble.org/", "description": "Job search that covers the UK. Not copied: it republishes ads from other sites.", "place": "United Kingdom"},
     {"name": "Bayt", "url": "https://www.bayt.com/", "description": "Large Gulf job board. No sanctioned public jobs feed was found, so it stays a link.", "place": "Gulf"},
     {"name": "GulfTalent", "url": "https://www.gulftalent.com/", "description": "Gulf job board. No sanctioned public jobs feed was found.", "place": "Gulf"},
     {"name": "Naukrigulf", "url": "https://www.naukrigulf.com/", "description": "Gulf job board. No sanctioned public jobs feed was found.", "place": "Gulf"},
-    {"name": "Jooble UAE", "url": "https://ae.jooble.org/", "description": "Job search for the UAE. Needs that country's own Jooble API key.", "place": "United Arab Emirates"},
-    {"name": "Jooble Saudi Arabia", "url": "https://sa.jooble.org/", "description": "Job search for Saudi Arabia. Needs that country's own Jooble API key.", "place": "Saudi Arabia"},
-    {"name": "Jooble Qatar", "url": "https://qa.jooble.org/", "description": "Job search for Qatar. Needs that country's own Jooble API key.", "place": "Qatar"},
-    {"name": "Jooble Kuwait", "url": "https://kw.jooble.org/", "description": "Job search for Kuwait. Needs that country's own Jooble API key.", "place": "Kuwait"},
+    {"name": "Jooble UAE", "url": "https://ae.jooble.org/", "description": "Job search for the UAE. Not copied: it republishes ads from other sites.", "place": "United Arab Emirates"},
+    {"name": "Jooble Saudi Arabia", "url": "https://sa.jooble.org/", "description": "Job search for Saudi Arabia. Not copied: it republishes ads from other sites.", "place": "Saudi Arabia"},
+    {"name": "Jooble Qatar", "url": "https://qa.jooble.org/", "description": "Job search for Qatar. Not copied: it republishes ads from other sites.", "place": "Qatar"},
+    {"name": "Jooble Kuwait", "url": "https://kw.jooble.org/", "description": "Job search for Kuwait. Not copied: it republishes ads from other sites.", "place": "Kuwait"},
     {"name": "Jobberman", "url": "https://www.jobberman.com/", "description": "Nigerian job board. No sanctioned public jobs feed was found.", "place": "Nigeria"},
     {"name": "MyJobMag", "url": "https://www.myjobmag.com/", "description": "Nigerian job board. No sanctioned public jobs feed was found.", "place": "Nigeria"},
-    {"name": "Jooble Nigeria", "url": "https://ng.jooble.org/", "description": "Job search for Nigeria. Needs that country's own Jooble API key.", "place": "Nigeria"},
+    {"name": "Jooble Nigeria", "url": "https://ng.jooble.org/", "description": "Job search for Nigeria. Not copied: it republishes ads from other sites.", "place": "Nigeria"},
 ]
 
 _YES = re.compile(
@@ -171,9 +170,11 @@ def prefer_entry(jobs: list[dict]) -> list[dict]:
 
 
 def _take(jobs: list[dict], limit: int) -> list[dict]:
+    from rwh.credibility import audience_key
+
     chosen = []
     seen = set()
-    for job in prefer_entry(jobs):
+    for job in sorted(jobs, key=audience_key):
         url = job.get("applyUrl")
         if not url or url in seen:
             continue
@@ -185,9 +186,10 @@ def _take(jobs: list[dict], limit: int) -> list[dict]:
 
 
 def select_company_feed(jobs: list[dict]) -> list[dict]:
+    """Audience roles come first. A short sample of other roles stays with them."""
     remote = [job for job in jobs if job.get("workType") == "remote"]
     local = [
         job for job in jobs
         if job.get("workType") in {"hybrid", "onsite"} and job.get("countries")
     ]
-    return _take(remote, 25) + _take(local, 40)
+    return _take(remote, 20) + _take(local, 24)

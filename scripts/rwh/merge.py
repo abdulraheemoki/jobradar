@@ -5,15 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 
-PREFERRED_SOURCES = {
-    "remotive",
-    "remoteok",
-    "wwr",
-    "workingnomads",
-    "jobicy",
-    "himalayas",
-    "arbeitnow",
-}
+from rwh.credibility import best_tier, tier_for
 
 
 def norm_key(value: str) -> str:
@@ -46,8 +38,11 @@ def _merge(group: list[dict], key: str) -> dict:
     def stamp(job: dict) -> str:
         return job.get("postedAt") or ""
 
-    preferred = [job for job in group if job.get("sourceId") in PREFERRED_SOURCES and job.get("applyUrl")]
-    primary = sorted(preferred or group, key=stamp, reverse=True)[0]
+    def rank(job: dict) -> tuple:
+        score = {"official": 3, "employer": 2, "trusted": 1}.get(tier_for(job), 0)
+        return (score, job.get("postedAt") or "")
+
+    primary = sorted(group, key=rank, reverse=True)[0]
     sources = []
     seen = set()
     for job in sorted(group, key=stamp, reverse=True):
@@ -105,6 +100,8 @@ def _merge(group: list[dict], key: str) -> dict:
         "countries": countries,
         "sponsorship": _pick_sponsorship(group),
         "gulfNote": bool(primary.get("gulfNote")),
+        "publicSector": any(bool(job.get("publicSector")) for job in group),
+        "tier": best_tier(group),
         "yearsBlock": any(bool(job.get("yearsBlock")) for job in group),
         "snippet": snippet,
         "salary": salary,

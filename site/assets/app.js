@@ -57,20 +57,19 @@
   };
   const SOURCE_LABEL = {
     remotive: "Remotive",
-    remoteok: "Remote OK",
     wwr: "We Work Remotely",
-    workingnomads: "Working Nomads",
-    jobicy: "Jobicy",
-    himalayas: "Himalayas",
-    arbeitnow: "Arbeitnow",
     company: "Company career pages",
     reed: "Reed",
-    adzuna: "Adzuna",
-    jooble: "Jooble",
   };
+  const TIERS = [
+    ["official", "Official"],
+    ["employer", "Employer direct"],
+    ["trusted", "Trusted board"],
+  ];
+  const TIER_LABEL = Object.fromEntries(TIERS);
   const COUNTRY_CODES = new Set(FALLBACK_COUNTRIES.map((country) => country.code));
-  const BOARD_SOURCES = new Set(["remotive", "wwr", "workingnomads"]);
-  const AGGREGATOR_SOURCES = new Set(["remoteok"]);
+  const BOARD_SOURCES = new Set(["remotive", "wwr", "reed"]);
+  const AGGREGATOR_SOURCES = new Set();
   const CONTENT_SECTIONS = new Set(["articles-posts", "newsletters", "podcasts", "videos"]);
 
   function siteBase() {
@@ -444,11 +443,13 @@
       "<div class='chips' role='group' aria-labelledby='country-label' id='country-chips'>" + countryChips((meta.countries || FALLBACK_COUNTRIES), {}) + "</div>" +
       "<p class='filter-label' id='visa-label'>Visa sponsorship</p>" +
       "<div class='chips' role='group' aria-labelledby='visa-label' id='visa-chips'>" + multiChips("visa", VISA_OPTIONS, {}) + "</div>" +
-      "<p class='filter-label' id='sector-label'>Sector</p>" +
-      "<div class='chips' role='group' aria-labelledby='sector-label' id='sector-chips'>" +
-      "<button type='button' class='chip' data-sector='public' aria-pressed='false'>Official / Public sector <span class='count'>0</span></button>" +
+      "<p class='filter-label' id='tier-label'>Credibility</p>" +
+      "<div class='chips' role='group' aria-labelledby='tier-label' id='tier-chips'>" +
+      TIERS.map(([id, label]) => (
+        "<button type='button' class='chip' data-tier='" + id + "' aria-pressed='false'>" + esc(label) + " <span class='count'>0</span></button>"
+      )).join("") +
       "</div>" +
-      "<p class='muted'>Portals without a feed we may copy are listed on <a href='" + esc(href("government/")) + "'>Government & official portals</a>.</p>" +
+      "<p class='muted'>Official portals without a feed we may copy are listed on <a href='" + esc(href("government/")) + "'>Government & official portals</a>. Low-trust boards are not copied.</p>" +
       "<div class='filters'>" +
       "<label>Region <select id='region'>" + regionOptions() + "</select></label>" +
       "<label>Source <select id='source'><option value=''>All sources</option>" + sources + "</select></label>" +
@@ -466,7 +467,7 @@
     state.work = state.work || [];
     state.country = state.country || [];
     state.visa = state.visa || [];
-    state.sector = state.sector || false;
+    state.tier = state.tier || [];
     const search = document.getElementById("job-search");
     const region = document.getElementById("region");
     const source = document.getElementById("source");
@@ -487,16 +488,7 @@
       const matched = filterJobs(jobs, state);
       paintLevelChips(jobs, state);
       paintChoiceChips(jobs, state);
-      const sectorChip = document.querySelector("#sector-chips [data-sector='public']");
-      if (sectorChip) {
-        sectorChip.setAttribute("aria-pressed", String(!!state.sector));
-        const saved = state.sector;
-        state.sector = false;
-        const publicCount = jobs.filter((job) => job.publicSector && matchesExcept(job, state, "sector")).length;
-        state.sector = saved;
-        const count = sectorChip.querySelector(".count");
-        if (count) count.textContent = String(publicCount);
-      }
+      paintTierChips(jobs, state);
       document.getElementById("results").textContent = matched.length + (matched.length === 1 ? " role" : " roles");
       document.getElementById("list").innerHTML = matched.length
         ? matched.slice(0, state.limit).map(jobCard).join("")
@@ -518,12 +510,12 @@
       state.limit = 30;
       paint();
     });
-    const sectorBox = document.getElementById("sector-chips");
-    if (sectorBox) {
-      sectorBox.addEventListener("click", (event) => {
-        const chip = event.target.closest("[data-sector]");
+    const tierBox = document.getElementById("tier-chips");
+    if (tierBox) {
+      tierBox.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-tier]");
         if (!chip) return;
-        state.sector = !state.sector;
+        toggleList(state, "tier", chip.dataset.tier);
         state.limit = 30;
         paint();
       });
@@ -553,7 +545,7 @@
       state.work = [];
       state.country = [];
       state.visa = [];
-      state.sector = false;
+      state.tier = [];
       state.limit = 30;
       search.value = "";
       region.value = "";
@@ -577,7 +569,7 @@
       state.work = next.work || [];
       state.country = next.country || [];
       state.visa = next.visa || [];
-      state.sector = !!next.sector;
+      state.tier = next.tier || [];
       search.value = state.q;
       region.value = state.region;
       source.value = state.source;
@@ -666,7 +658,7 @@
     if (skip !== "work" && state.work && state.work.length && !state.work.includes(job.workType || "remote")) return false;
     if (skip !== "country" && state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
     if (skip !== "visa" && state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
-    if (skip !== "sector" && state.sector && !job.publicSector) return false;
+    if (skip !== "tier" && state.tier && state.tier.length && !state.tier.includes(job.tier || "")) return false;
     if (!regionMatch(job, state.region)) return false;
     if (!passesEntry(job, state.levels)) return false;
     if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
@@ -740,7 +732,7 @@
       work: (params.get("work") || "").split(",").map((item) => item.trim()).filter((item) => WORK_TYPES.some(([id]) => id === item)),
       country: (params.get("country") || "").split(",").map((item) => item.trim()).filter((item) => COUNTRY_CODES.has(item)),
       visa: (params.get("visa") || "").split(",").map((item) => item.trim()).filter((item) => VISA_OPTIONS.some(([id]) => id === item)),
-      sector: params.get("sector") === "public",
+      tier: (params.get("tier") || "").split(",").map((item) => item.trim()).filter((item) => TIER_LABEL[item]),
     };
   }
 
@@ -756,7 +748,7 @@
     if (state.work && state.work.length) params.set("work", state.work.join(","));
     if (state.country && state.country.length) params.set("country", state.country.join(","));
     if (state.visa && state.visa.length) params.set("visa", state.visa.join(","));
-    if (state.sector) params.set("sector", "public");
+    if (state.tier && state.tier.length) params.set("tier", state.tier.join(","));
     const query = params.toString();
     const next = location.pathname + (query ? "?" + query : "");
     if (next !== location.pathname + location.search) history.replaceState(null, "", next);
@@ -770,7 +762,7 @@
       if (state.work && state.work.length && !state.work.includes(job.workType || "remote")) return false;
       if (state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
       if (state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
-      if (state.sector && !job.publicSector) return false;
+      if (state.tier && state.tier.length && !state.tier.includes(job.tier || "")) return false;
       if (!regionMatch(job, state.region)) return false;
       if (!passesEntry(job, state.levels)) return false;
       if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
@@ -835,7 +827,7 @@
     const snippet = job.snippet ? "<p class='snippet'>" + esc(job.snippet) + "</p>" : "";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + publicBadge(job) + eligibilityBadge(job, extra) + visaBadges(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + tierBadge(job) + eligibilityBadge(job, extra) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + company + " · " + locationHtml(job.location) + "</div>" +
@@ -897,9 +889,28 @@
     return "<span class='level'>" + esc(labels[type] || "On-site") + "</span>";
   }
 
-  function publicBadge(job) {
-    if (!job.publicSector) return "";
-    return "<span class='badge good' title='Copied from an official portal whose terms allow reuse.'>Official / Public sector</span>";
+  function tierBadge(job) {
+    const label = TIER_LABEL[job.tier];
+    if (!label) return "";
+    const titles = {
+      official: "Copied from an official portal whose terms allow reuse.",
+      employer: "Copied from the employer's own career site.",
+      trusted: "Copied from a moderated board that allows reuse.",
+    };
+    return "<span class='badge good' title='" + esc(titles[job.tier] || "") + "'>" + esc(label) + "</span>";
+  }
+
+  function paintTierChips(jobs, state) {
+    document.querySelectorAll("#tier-chips [data-tier]").forEach((chip) => {
+      const id = chip.dataset.tier;
+      chip.setAttribute("aria-pressed", String((state.tier || []).includes(id)));
+      const saved = state.tier;
+      state.tier = [];
+      const count = jobs.filter((job) => (job.tier || "") === id && matchesExcept(job, state, "tier")).length;
+      state.tier = saved;
+      const node = chip.querySelector(".count");
+      if (node) node.textContent = String(count);
+    });
   }
 
   function eligibilityBadge(job, extra) {
@@ -1100,7 +1111,7 @@
     const place = job.workplace === "remote" ? "Remote" : job.workplace === "hybrid" ? "Hybrid" : job.workplace === "onsite" ? "On-site" : "Workplace not listed";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + ukBadge(job) + visaBadges(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + tierBadge(job) + ukBadge(job) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + esc(place) + " · " + locationHtml(job.location) + "</div>" +
@@ -1115,8 +1126,8 @@
       "<h1>How this works</h1>" +
       "<p class='lede'>JobRadar lists remote roles from public feeds, and on-site or hybrid roles in the United Kingdom, Kuwait, Saudi Arabia, the UAE, Qatar, and Nigeria. HR, marketing, education, admin, accounting and finance, and data and analytics each have a filter. Adding another country means one entry in the pipeline’s country list.</p>" +
       "<h2>Where the jobs come from</h2>" +
-      "<p>Live roles come only from official APIs and feeds that allow reuse, and from public company career-page APIs (Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio). Apply buttons open the original posting. Boards without a permitted feed, including Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag, are links only.</p>" +
-      "<p>Reed, Adzuna, and Jooble are wired up and stay empty until their API keys are added as GitHub Actions secrets. Careerjet’s publisher terms do not allow building a separate job database, so it is not used. Find a job (DWP) has no public feed for republishing listings.</p>" +
+      "<p>Each role is badged <strong>Official</strong>, <strong>Employer direct</strong>, or <strong>Trusted board</strong>. Official means a government portal that publishes a feed we are allowed to reuse. Employer direct means the employer’s own career site, and only for a short list of established organisations. Trusted board means Remotive, We Work Remotely (not its programming-only feed), or Reed when a key is set. The entry-level pages use official and employer roles, plus those trusted boards.</p>" +
+      "<p>Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied. They are weakly moderated, or they republish other sites’ ads. Crypto and niche developer companies are not copied either. Their names can still appear as links in the directory. Apply buttons open the original posting. Careerjet’s publisher terms do not allow a separate job database, so it is not used.</p>" +
       "<h2>Visa sponsorship</h2>" +
       "<p><strong>Licensed UK sponsor</strong> means the employer’s name matches the <a href='https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers'>Home Office Register of Licensed Sponsors</a> (Worker and Temporary Worker), published under the Open Government Licence. The match is the full name after removing words such as Ltd and Limited, or a single-word brand plus Bank, Payments, Technologies, Services, Airways, or University. A shared word inside a longer name is not enough. A match does not mean this particular role comes with a certificate of sponsorship.</p>" +
       "<p><strong>Sponsors visas</strong> means the posting itself says sponsorship is available, for example “visa sponsorship”, “Skilled Worker visa”, or “relocation and visa support”.</p>" +

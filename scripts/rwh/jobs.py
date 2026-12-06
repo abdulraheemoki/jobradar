@@ -29,7 +29,6 @@ WWR_FEEDS = [
     "https://weworkremotely.com/categories/remote-management-and-finance-jobs.rss",
     "https://weworkremotely.com/categories/remote-design-jobs.rss",
     "https://weworkremotely.com/categories/remote-all-other-jobs.rss",
-    "https://weworkremotely.com/categories/remote-programming-jobs.rss",
 ]
 
 SPECIAL_SKIP_REASONS = {
@@ -64,12 +63,7 @@ def fetch_all(client: PoliteClient) -> tuple[list[dict], list[dict]]:
     """
     specs = [
         ("remotive", "Remotive", "https://remotive.com/", "board", "Jobs from the Remotive public API. Apply links open the Remotive listing.", fetch_remotive),
-        ("remoteok", "Remote OK", "https://remoteok.com/", "aggregator", "Jobs from the Remote OK public API. Apply links open the Remote OK listing.", fetch_remoteok),
-        ("wwr", "We Work Remotely", "https://weworkremotely.com/", "board", "Jobs from the We Work Remotely public RSS feeds. Apply links open the original listing.", fetch_wwr),
-        ("workingnomads", "Working Nomads", "https://www.workingnomads.com/jobs", "board", "Jobs from the Working Nomads public API. Apply links open the Working Nomads listing.", fetch_workingnomads),
-        ("jobicy", "Jobicy", "https://jobicy.com/", "extra", "Jobs from the Jobicy public API. Apply links open the Jobicy listing.", fetch_jobicy),
-        ("himalayas", "Himalayas", "https://himalayas.app/", "extra", "Jobs from the Himalayas public API. Apply links use the Himalayas application link unchanged.", fetch_himalayas),
-        ("arbeitnow", "Arbeitnow", "https://www.arbeitnow.com/", "extra", "Remote jobs from the Arbeitnow public API, including the UK board. Apply links open the Arbeitnow listing.", fetch_arbeitnow),
+        ("wwr", "We Work Remotely", "https://weworkremotely.com/", "board", "Jobs from the We Work Remotely public RSS feeds, except the programming-only feed. Apply links open the original listing.", fetch_wwr),
     ]
     jobs: list[dict] = []
     report: list[dict] = []

@@ -29,6 +29,15 @@ from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
 from rwh.curated import curated_bucket
 from rwh.public_sector import PORTALS, can_integrate
+from rwh.credibility import (
+    DROPPED_FEEDS,
+    EMPLOYERS,
+    employer_allowed,
+    keep_job,
+    scam_reason,
+    sources_for,
+)
+from rwh.jobs import WWR_FEEDS
 from rwh.pages import pages_origin
 
 
@@ -317,23 +326,23 @@ class LevelTests(unittest.TestCase):
 
 
 class DedupeTests(unittest.TestCase):
-    def test_merges_sources_and_prefers_board_apply_link(self):
+    def test_merges_sources_and_prefers_the_employer_apply_link(self):
         jobs = [
             {
                 "title": "Marketing Manager",
-                "company": "Acme Inc.",
-                "applyUrl": "https://acme.example/jobs/1",
+                "company": "Monzo",
+                "applyUrl": "https://monzo.example/jobs/1",
                 "postedAt": "2026-12-06T00:00:00Z",
                 "location": "Remote",
                 "regions": ["Unspecified"],
                 "category": "marketing",
                 "snippet": "",
                 "sourceId": "company",
-                "sourceName": "Acme",
+                "sourceName": "Monzo",
             },
             {
                 "title": "Marketing Manager",
-                "company": "Acme",
+                "company": "Monzo",
                 "applyUrl": "https://remotive.com/remote-jobs/marketing-manager",
                 "postedAt": "2026-12-05T00:00:00Z",
                 "location": "Worldwide",
@@ -346,7 +355,8 @@ class DedupeTests(unittest.TestCase):
         ]
         merged = dedupe(jobs)
         self.assertEqual(len(merged), 1)
-        self.assertEqual(merged[0]["applyUrl"], "https://remotive.com/remote-jobs/marketing-manager")
+        self.assertEqual(merged[0]["applyUrl"], "https://monzo.example/jobs/1")
+        self.assertEqual(merged[0]["tier"], "employer")
         self.assertEqual({source["id"] for source in merged[0]["sources"]}, {"company", "remotive"})
         self.assertEqual(merged[0]["regions"], ["Worldwide"])
         self.assertEqual(merged[0]["postedAt"], "2026-12-06T00:00:00Z")
@@ -390,6 +400,8 @@ class CuratedListTests(unittest.TestCase):
             "snippet": "",
             "category": "marketing",
             "level": "entry",
+            "tier": "employer",
+            "company": "Monzo",
         }
         base.update(extra)
         return base
@@ -447,6 +459,62 @@ class PublicSectorTests(unittest.TestCase):
         self.assertEqual(curated_bucket("gb", job), "confirmed")
         blocked = dict(job, title="Senior HR Manager", snippet="5+ years of experience")
         self.assertEqual(curated_bucket("gb", blocked), "exclude")
+
+
+class CredibilityTests(unittest.TestCase):
+    def test_low_trust_feeds_are_not_copied(self):
+        dropped = {item["id"] for item in DROPPED_FEEDS}
+        for source_id in ("remoteok", "workingnomads", "jobicy", "himalayas", "arbeitnow", "adzuna", "jooble"):
+            self.assertIn(source_id, dropped)
+        self.assertFalse(any("programming" in url for url in WWR_FEEDS))
+        self.assertFalse(employer_allowed("ConsenSys"))
+        self.assertFalse(employer_allowed("TRM labs"))
+        self.assertFalse(employer_allowed("Brave"))
+        self.assertTrue(employer_allowed("Monzo"))
+        self.assertTrue(employer_allowed("Careem"))
+        self.assertTrue(employer_allowed("Kuda"))
+        self.assertGreater(len(EMPLOYERS), 20)
+
+    def test_each_place_has_a_short_source_list(self):
+        self.assertTrue(any(item["name"] == "Remotive" for item in sources_for("remote")))
+        self.assertTrue(any(item["name"] == "Monzo" for item in sources_for("gb")))
+        self.assertTrue(any(item["name"] == "Careem" for item in sources_for("ae")))
+        self.assertTrue(any(item["name"] == "FairMoney" for item in sources_for("ng")))
+        self.assertEqual(sources_for("sa"), [])
+        self.assertEqual(sources_for("qa"), [])
+        self.assertEqual(sources_for("kw"), [])
+
+    def test_scam_patterns_are_dropped_and_ordinary_roles_stay(self):
+        base = {
+            "title": "Graduate HR Assistant",
+            "company": "Monzo",
+            "snippet": "No experience required.",
+            "sourceId": "company",
+            "category": "hr",
+        }
+        self.assertIsNone(scam_reason(base))
+        self.assertTrue(keep_job(dict(base)))
+        self.assertEqual(scam_reason(dict(base, snippet="There is an application fee.")), "fee to apply")
+        self.assertEqual(scam_reason(dict(base, title="Earn $200 a day from home")), "earn-daily claim")
+        self.assertEqual(scam_reason(dict(base, snippet="Apply via WhatsApp only.")), "WhatsApp-only contact")
+        self.assertEqual(scam_reason(dict(base, company="Confidential")), "no company name")
+        self.assertIsNone(scam_reason(dict(base, title="WhatsApp marketing assistant", snippet="Earn £28,000 a year.")))
+        self.assertFalse(keep_job({"title": "Engineer", "company": "ConsenSys", "sourceId": "company", "snippet": ""}))
+        remoteok = dict(base, company="Acme", sourceId="remoteok")
+        self.assertFalse(keep_job(remoteok))
+
+    def test_a_board_role_is_on_the_curated_list_only_when_the_board_is_reputable(self):
+        good = {
+            "title": "Graduate Marketing Assistant",
+            "company": "Monzo",
+            "location": "London, United Kingdom",
+            "snippet": "",
+            "category": "marketing",
+            "sourceId": "wwr",
+        }
+        self.assertEqual(curated_bucket("gb", good), "confirmed")
+        shady = dict(good, sourceId="remoteok", tier="")
+        self.assertEqual(curated_bucket("gb", shady), "exclude")
 
 
 class PagesOriginTests(unittest.TestCase):

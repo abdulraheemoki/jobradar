@@ -8,7 +8,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
-from rwh.countries import annotate_job, prefer_entry, select_company_feed
+from rwh.countries import annotate_job, select_company_feed
+from rwh.credibility import audience_key, employer_allowed, scam_reason
 from rwh.classify import classify, classify_level, clean_location, regions_from_text, snippet, to_iso
 from rwh.http_client import PoliteClient, as_text
 
@@ -208,6 +209,32 @@ def sync_companies(
 
     def work(entry: dict) -> tuple[dict, dict, dict | None]:
         slug = entry["id"]
+        if not employer_allowed(entry["name"]):
+            cached = dict(ats_map.get(slug) or {})
+            row = {
+                "id": slug,
+                "name": entry["name"],
+                "description": entry.get("description") or "",
+                "careersUrl": entry["url"],
+                "linkStatus": entry.get("linkStatus") or "unknown",
+                "provider": None,
+                "feedStatus": "skipped",
+                "openRoles": 0,
+                "remoteRoles": 0,
+            }
+            record = {
+                "provider": None,
+                "status": "skipped",
+                "openRoles": 0,
+                "remoteRoles": 0,
+                "shown": 0,
+                "truncated": False,
+                "error": None,
+                "jobs": [],
+                "allRemote": [],
+                "feedJobs": [],
+            }
+            return row, cached, None, record
         cached = dict(ats_map.get(slug) or {})
         provider = cached.get("provider")
         token = cached.get("token")
@@ -262,7 +289,7 @@ def sync_companies(
                     annotate_job(job)
         else:
             normalised = [_normalise_company_job(job, entry["name"]) for job in jobs]
-            normalised = [job for job in normalised if job.get("title") and job.get("applyUrl")]
+            normalised = [job for job in normalised if job.get("title") and job.get("applyUrl") and not scam_reason(job)]
         normalised.sort(key=lambda job: job.get("postedAt") or "", reverse=True)
         normalised.sort(key=lambda job: job.get("workplace") != "remote")
         prior = previous_jobs.get(slug) or {}
@@ -272,7 +299,7 @@ def sync_companies(
         else:
             remote_count = sum(1 for job in normalised if job.get("workplace") == "remote")
             open_roles = len(normalised)
-        shown = prefer_entry(normalised)[:40]
+        shown = sorted(normalised, key=audience_key)[:40]
         feed_status = "none"
         if provider:
             feed_status = "stale" if error else "ok"
@@ -423,6 +450,7 @@ def _normalise_company_job(job: dict, company: str) -> dict:
         "workplace": workplace,
         "sourceId": "company",
         "sourceName": company,
+        "tier": "employer",
         "provider": job.get("provider"),
         "summary": job.get("summary") or "",
     }
@@ -447,9 +475,11 @@ def sync_extra_employers(client: PoliteClient, specs: list[dict]) -> tuple[list[
             for job in raw
             if job.get("title") and job.get("applyUrl")
         ]
+        # The company name is added during normalisation. Check scams after that.
+        normalised = [job for job in normalised if employer_allowed(spec["name"]) and not scam_reason(job)]
         normalised.sort(key=lambda job: job.get("postedAt") or "", reverse=True)
         remote_count = sum(1 for job in normalised if job.get("workType") == "remote")
-        shown = prefer_entry(normalised)[:60]
+        shown = sorted(normalised, key=audience_key)[:40]
         record = {
             "provider": spec["provider"],
             "status": "ok",

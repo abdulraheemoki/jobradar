@@ -20,29 +20,21 @@ If a single feed fails, the site keeps the last successful copy of that feed and
 
 ## Where the jobs come from
 
-Live roles are taken only from official public APIs and RSS feeds that allow reuse, with a link back to each source:
+Live roles are copied only from three kinds of source. Each card is badged **Official**, **Employer direct**, or **Trusted board**.
 
-- [Remotive](https://remotive.com/) API
-- [Remote OK](https://remoteok.com/) API
-- [We Work Remotely](https://weworkremotely.com/) RSS
-- [Working Nomads](https://www.workingnomads.com/jobs) API
-- [Jobicy](https://jobicy.com/) API
-- [Himalayas](https://himalayas.app/) API
-- [Arbeitnow](https://www.arbeitnow.com/) API, including the UK board
+- **Official.** A government or public-sector portal, and only when it publishes a vacancy feed whose terms allow reuse. The portals that do not are listed on Government & official portals, with how to apply.
+- **Employer direct.** The employer’s own career site, for a short list of established organisations (UK banks and payments companies, Careem in Dubai, Moniepoint, Kuda and FairMoney in Nigeria, and well-known remote employers such as GitLab, Mozilla, Coursera and Khan Academy). Crypto companies and niche developer shops are not copied.
+- **Trusted board.** [Remotive](https://remotive.com/), [We Work Remotely](https://weworkremotely.com/) (not its programming-only feed), and [Reed](https://www.reed.co.uk/) when a key is set. These are moderated boards where employers post the ads.
 
-Company openings come from public Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, and Personio job boards when a company publishes one. Remote roles are kept. On-site and hybrid roles are kept when the location is in one of the countries above. Apply buttons open the original posting.
+Remote OK, Working Nomads, Jobicy, Himalayas, Arbeitnow, Adzuna and Jooble are not copied. They are weakly moderated or they republish other sites’ ads. They can still appear as links in the directory.
 
-Reed, Adzuna, and Jooble are built in and add nothing until a key is stored as a GitHub Actions secret. The refresh skips them cleanly when the secret is missing.
+Company openings that are copied come from that employer’s public Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, or Personio board. Apply buttons open the original posting.
 
 | Secret | What it unlocks | Where to get a free key |
 | --- | --- | --- |
 | `REED_API_KEY` | UK jobs from Reed | [Reed Jobseeker API](https://www.reed.co.uk/developers/jobseeker) |
-| `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` | UK jobs from Adzuna | [Adzuna API signup](https://developer.adzuna.com/signup) |
-| `JOOBLE_API_KEYS` | One JSON object, for example `{"gb":"...","ae":"...","sa":"...","qa":"...","kw":"...","ng":"..."}` | A separate free key on each country’s page: [UK](https://uk.jooble.org/api/about), [UAE](https://ae.jooble.org/api/about), [Saudi Arabia](https://sa.jooble.org/api/about), [Qatar](https://qa.jooble.org/api/about), [Kuwait](https://kw.jooble.org/api/about), [Nigeria](https://ng.jooble.org/api/about) |
-| `JOOBLE_API_KEY_GB`, `JOOBLE_API_KEY_AE`, `JOOBLE_API_KEY_SA`, `JOOBLE_API_KEY_QA`, `JOOBLE_API_KEY_KW`, `JOOBLE_API_KEY_NG` | The same Jooble feeds, one secret per country | Same pages as above |
-| `JOOBLE_API_KEY` | Jooble’s UK feed only | [UK Jooble API](https://uk.jooble.org/api/about) |
 
-Add the secret under **Settings → Secrets and variables → Actions**, then run **Refresh and deploy**. Adzuna asks that each listing be credited to Adzuna, which the apply link does. Jooble allows the results to be shown on your own site. Reed’s jobseeker key is free; the apply link goes back to Reed.
+Add the secret under **Settings → Secrets and variables → Actions**, then run **Refresh and deploy**. Reed’s jobseeker key is free; the apply link goes back to Reed.
 
 Careerjet is not used: its publisher terms do not allow a separate job database. Find a job (DWP), Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag have no sanctioned feed for republishing, so they are links on the Country job boards page.
 

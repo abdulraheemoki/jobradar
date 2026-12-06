@@ -12,6 +12,7 @@ from pathlib import Path
 from rwh.companies import company_slug, sync_companies, sync_extra_employers
 from rwh.countries import COUNTRIES, COUNTRY_BOARDS, EXTRA_EMPLOYERS
 from rwh.public_sector import fetch_public_sector, government_section
+from rwh.credibility import keep_job
 from rwh.keyed_feeds import fetch_keyed
 from rwh.sponsors import load_sponsor_names, mark_uk_sponsors
 from rwh.content import discover_feeds
@@ -85,7 +86,8 @@ def main() -> None:
     for entry in companies:
         feed = entry.get("feed") or {}
         company_feed_jobs.extend(feed.get("feedJobs") or feed.get("allRemote") or [])
-    merged = dedupe([*board_jobs, *company_feed_jobs])
+    copied = [job for job in [*board_jobs, *company_feed_jobs] if keep_job(job)]
+    merged = dedupe(copied)
     attach_companies(merged, company_index)
     sponsor_names, sponsor_warning = load_sponsor_names(client, CACHE / "sponsors.json")
     uk_sponsor_jobs = mark_uk_sponsors(merged, sponsor_names)
@@ -341,6 +343,7 @@ def slim_company_job(job: dict) -> dict:
         "sponsorship": job.get("sponsorship") or "unknown",
         "ukSponsor": bool(job.get("ukSponsor")),
         "gulfNote": bool(job.get("gulfNote")),
+        "tier": job.get("tier") or "employer",
         "workplace": job.get("workplace") or "unspecified",
         "provider": job.get("provider"),
         **_uk_fields(job, full or location),
@@ -372,6 +375,7 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "ukSponsor": bool(job.get("ukSponsor")),
                 "gulfNote": bool(job.get("gulfNote")),
                 "publicSector": bool(job.get("publicSector")),
+                "tier": job.get("tier") or "",
                 "snippet": job.get("snippet") or "",
                 "salary": clean_salary(job.get("salary")),
                 "sources": _public_sources(job),

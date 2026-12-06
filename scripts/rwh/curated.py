@@ -13,8 +13,9 @@ from rwh.classify import (
     uk_eligibility,
 )
 from rwh.countries import COUNTRIES, GULF
+from rwh.credibility import AUDIENCE, curated_tier_ok
 
-FOCUS = ("hr", "marketing", "sales", "finance", "data", "education", "admin")
+FOCUS = AUDIENCE
 
 PLACES = [
     {"slug": "uk", "code": "gb", "phrase": "the UK", "tab": "UK"},
@@ -122,6 +123,8 @@ def place_bucket(code: str, title: str, location: str, snippet: str = "") -> str
 def curated_bucket(code: str, job: dict) -> str:
     title = job.get("title") or ""
     snippet = job.get("snippet") or ""
+    if not curated_tier_ok(job):
+        return "exclude"
     if not strict_entry(title, snippet, bool(job.get("yearsBlock"))):
         return "exclude"
     if (job.get("category") or "other") not in FOCUS:
