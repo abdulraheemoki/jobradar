@@ -406,6 +406,7 @@ def _normalise_company_job(job: dict, company: str) -> dict:
     text = f"{job.get('title') or ''} {job.get('department') or ''}"
     clean_title = " ".join((job.get("title") or "").split())
     level, level_from = classify_level(clean_title, job.get("summary") or "", job.get("sourceLevel") or "")
+    from rwh.curated import asks_three_plus_years
     result = {
         "title": clean_title,
         "company": company,
@@ -416,6 +417,7 @@ def _normalise_company_job(job: dict, company: str) -> dict:
         "category": classify(clean_title, f"{job.get('department') or ''} {job.get('summary') or ''}"),
         "level": level,
         "levelFrom": level_from,
+        "yearsBlock": asks_three_plus_years(f"{clean_title}\n{job.get('summary') or ''}"),
         "snippet": snippet(job.get("summary") or ""),
         "salary": None,
         "workplace": workplace,

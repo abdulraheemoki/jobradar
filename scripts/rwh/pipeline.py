@@ -18,6 +18,7 @@ from rwh.http_client import PoliteClient, as_text
 from rwh.jobs import directory_skips, fetch_all
 from rwh.links import check_links
 from rwh.merge import attach_companies, dedupe
+from rwh.entry_pages import write_entry_pages
 from rwh.pages import write_pages, write_sitemap
 from rwh.parse_readme import all_entries, iter_entries, parse_readme
 
@@ -150,7 +151,10 @@ def main() -> None:
     })
     write_json(SITE / "data" / "meta.json", meta)
     write_json(SITE / "data" / "catalog.json", {"updatedAt": now, "upstream": UPSTREAM, "license": "CC0-1.0", "sections": catalog})
-    write_json(SITE / "data" / "jobs.json", {"updatedAt": now, "jobs": slim_jobs(merged)})
+    public_jobs = slim_jobs(merged)
+    write_json(SITE / "data" / "jobs.json", {"updatedAt": now, "jobs": public_jobs})
+    write_entry_pages(SITE, public_jobs, now)
+    write_sitemap(SITE)
     write_json(SITE / "data" / "companies.json", {"updatedAt": now, "companies": company_index})
     write_json(SITE / "data" / "content.json", {"updatedAt": now, "sections": content})
     write_company_files(companies, company_index)

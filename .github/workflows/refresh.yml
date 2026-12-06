@@ -44,6 +44,9 @@ jobs:
       - name: Check the pipeline logic
         run: python scripts/test_logic.py
 
+      - name: Install the share-image library
+        run: pip install pillow
+
       - name: Refresh feeds and build the site
         env:
           REED_API_KEY: ${{ secrets.REED_API_KEY }}

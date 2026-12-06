@@ -4,6 +4,8 @@ Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship 
 
 GitHub Pages publishes it at `https://abdulraheemoki.github.io/` plus the repository name. The address is filled in when the site is built, from the repository name, so renaming the repository does not leave old links in the pages.
 
+The home page is the UK entry-level list. The same list has its own address for each place: `entry-level/uk/`, `entry-level/nigeria/`, `entry-level/uae/`, `entry-level/saudi-arabia/`, `entry-level/qatar/` and `entry-level/kuwait/`. Every role, at every level, is one click away on the jobs page.
+
 It is aimed at a UK search across HR, marketing, digital marketing, education, teaching, and student admin, and it also keeps the rest of the directory. There is no login and no server. The pages are static files.
 
 ## It updates itself

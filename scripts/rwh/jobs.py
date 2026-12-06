@@ -426,6 +426,7 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
     cleaned = clean_location(raw_location)
     clean_title = " ".join((title or "").split())
     level, level_from = classify_level(clean_title, summary or "", source_level or "")
+    from rwh.curated import asks_three_plus_years
     job = {
         "title": clean_title,
         "company": " ".join((company or "Company not listed").split()),
@@ -436,6 +437,7 @@ def _job(title, company, url, posted, location, text, summary, salary, source_le
         "category": classify(clean_title, summary or ""),
         "level": level,
         "levelFrom": level_from,
+        "yearsBlock": asks_three_plus_years(f"{clean_title}\n{summary or ''}"),
         "snippet": snippet(summary or ""),
         "salary": clean_salary(salary),
         "workplace": "remote",

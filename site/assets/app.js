@@ -168,6 +168,11 @@
           fetchJson("data/catalog.json"),
         ]);
         await renderHome(app, meta, catalog);
+      } else if (page === "entry") {
+        const meta = await fetchJson("data/meta.json");
+        const place = document.body.dataset.place || "uk";
+        const entry = await fetchJson("data/entry-level/" + place + ".json");
+        renderCurated(app, meta, entry, false);
       } else if (page === "jobs") {
         const [meta, data] = await Promise.all([
           fetchJson("data/meta.json"),
@@ -265,60 +270,147 @@
   }
 
   async function renderHome(app, meta, catalog) {
+    let entry = null;
+    try {
+      entry = await fetchJson("data/entry-level/uk.json");
+    } catch (error) {
+      entry = null;
+    }
     const sections = catalog.sections || [];
-    const highlights = meta.highlights || [];
-    const cards = [
-      ["hr", "People, recruiting, and HR operations."],
-      ["marketing", "Marketing, content, social, and brand."],
-      ["education", "Teaching, tutoring, and student admin."],
-      ["admin", "Administration and customer support."],
-      ["finance", "Accountancy, audit, tax, payroll, FP&A, and treasury."],
-      ["data", "Data analysis, BI, Power BI, reporting, and insights."],
-      ["sales", "Sales, business development, and account executives."],
-    ].map(([id, text]) => (
-      "<a class='card cat-card' href='" + esc(href("jobs/") + "?category=" + id) + "'>" +
-      "<strong>" + esc(CATEGORY_LABEL[id]) + "</strong><span class='muted'>" + esc(text) + "</span></a>"
-    )).join("");
     const directory = sections.map((section) => (
       "<a class='card cat-card' href='" + esc(sectionHref(section.id)) + "'>" +
       "<strong>" + esc(section.title) + "</strong>" +
       "<span class='muted'>" + esc(String(section.entryCount)) + " links</span></a>"
     )).join("");
-    const latest = highlights.length
-      ? "<ul class='jobs'>" + highlights.map(jobCard).join("") + "</ul>"
-      : "<p>Live roles will show here after the first refresh.</p>";
+    const list = entry
+      ? curatedMarkup(entry)
+      : "<p class='panel'>The entry-level list appears after the next refresh.</p>";
     app.innerHTML = shell(meta, "home",
-      "<section class='hero'>" +
-      "<h1>JobRadar</h1>" +
-      "<p class='lede'>Remote and on-site jobs in the UK, the Gulf, and Nigeria, with visa sponsorship marked. It leans toward HR, marketing, education, and student admin, and it keeps remote roles from anywhere.</p>" +
-      "<form class='search panel' action='" + esc(href("jobs/")) + "' method='get'>" +
-      "<label for='q'>Search roles, companies, or places</label>" +
-      "<input id='q' name='q' type='search' placeholder='Marketing manager, tutor, student support'>" +
-      "<div class='actions'><button type='submit'>Search jobs</button>" +
-      "<a class='button secondary' href='" + esc(href("jobs/") + "?region=uk") + "'>Open from the UK</a></div>" +
-      "</form>" +
-      "<div class='entry-links'>" +
-      "<a class='button' href='" + esc(href("jobs/") + "?level=internship,entry") + "'>Entry level</a>" +
-      "<a class='button secondary' href='" + esc(href("jobs/") + "?country=ng&level=internship,entry") + "'>Entry-level jobs in Nigeria</a>" +
-      "<a class='button secondary' href='" + esc(href("jobs/") + "?country=gb&level=internship,entry") + "'>Entry-level jobs in the UK</a>" +
-      "<a class='button secondary' href='" + esc(href("jobs/") + "?country=ae,sa,qa,kw&level=internship,entry") + "'>Entry-level jobs in the Gulf</a>" +
-      "</div>" +
-      "<p class='muted'>Internships, graduate trainee programmes, NYSC, apprenticeships, and assistant roles.</p>" +
+      "<section class='hero' id='entry'>" +
+      list +
+      "<p><a class='button secondary' href='" + esc(href("jobs/")) + "'>All roles, every level</a></p>" +
       "</section>" +
-      "<section class='stats' aria-label='Snapshot'>" +
-      stat(meta.jobCount, "live roles") +
-      stat(meta.companiesWithOpenRoles, "companies with openings") +
-      stat(meta.companiesWithFeed, "companies with a jobs feed") +
-      stat(meta.directoryCount, "directory links") +
-      "</section>" +
-      "<section><h2>Start with these roles</h2><div class='grid-2'>" + cards + "</div></section>" +
-      "<section><h2>Newest matching roles</h2>" + latest +
-      "<p><a class='button' href='" + esc(href("jobs/")) + "'>Browse every live role</a></p></section>" +
       "<section id='directory'><h2>The directory</h2>" +
       "<p class='muted'>Every section of the awesome-remote-job list. New entries show up on the next refresh, with no editing by hand.</p>" +
       "<div class='directory thirds'>" + directory + "</div></section>"
     );
+    if (entry) bindCurated(entry);
     revealDirectory();
+  }
+
+  function renderCurated(app, meta, entry) {
+    app.innerHTML = shell(meta, "entry", curatedMarkup(entry) +
+      "<p><a class='button secondary' href='" + esc(href("jobs/")) + "'>All roles, every level</a></p>");
+    bindCurated(entry);
+  }
+
+  const FOCUS = [
+    ["hr", "HR"],
+    ["marketing", "Marketing"],
+    ["sales", "Sales"],
+    ["finance", "Accounting & Finance"],
+    ["data", "Data & Analytics"],
+    ["education", "Education"],
+    ["admin", "Admin"],
+  ];
+
+  function curatedMarkup(data) {
+    const tabs = (data.places || []).map((place) => {
+      const current = place.slug === data.slug ? " aria-current='page'" : "";
+      return "<a href='" + esc(href("entry-level/" + place.slug + "/")) + "'" + current + ">" + esc(place.tab) + "</a>";
+    }).join("");
+    const shareUrl = new URL(href("entry-level/" + data.slug + "/"), location.href).href;
+    const whatsapp = "https://wa.me/?text=" + encodeURIComponent((data.headline || "") + " " + shareUrl);
+    return "<p class='switcher' role='navigation' aria-label='Country'>" + tabs + "</p>" +
+      "<h1 id='entry-title'>" + esc(data.headline || "Entry-level roles") + "</h1>" +
+      "<p class='lede'>Internships, graduate trainee programmes, NYSC, apprenticeships and assistant roles. Senior, manager, director and VP jobs are left out.</p>" +
+      "<div class='actions'>" +
+      "<button type='button' class='secondary' id='copy-link' data-copy='" + esc(shareUrl) + "'>Copy link</button>" +
+      "<a class='button secondary' href='" + esc(whatsapp) + "' target='_blank' rel='noopener'>Share on WhatsApp</a>" +
+      "</div>" +
+      "<div class='chips' id='entry-work' role='group' aria-label='Work type'>" +
+      "<button type='button' class='chip' data-work='' aria-pressed='true'>All work types</button>" +
+      "<button type='button' class='chip' data-work='remote'>Remote</button>" +
+      "<button type='button' class='chip' data-work='hybrid'>Hybrid</button>" +
+      "<button type='button' class='chip' data-work='onsite'>On-site</button>" +
+      "</div>" +
+      "<div class='chips' id='entry-category' role='group' aria-label='Category'>" +
+      "<button type='button' class='chip' data-category='' aria-pressed='true'>All categories</button>" +
+      FOCUS.map(([id, label]) => "<button type='button' class='chip' data-category='" + id + "'>" + esc(label) + "</button>").join("") +
+      "</div>" +
+      "<label class='check'><input id='show-check' type='checkbox'> Show " + esc(String(data.checkCount || (data.check || []).length)) + " roles to check eligibility</label>" +
+      "<p id='entry-results' class='muted' aria-live='polite'></p>" +
+      "<ul class='jobs' id='entry-list'></ul>";
+  }
+
+  function bindCurated(data) {
+    const state = { work: "", category: "", showCheck: false };
+    const confirmed = new Set((data.confirmed || []).map((job) => job.applyUrl));
+    function paint() {
+      const pool = (data.confirmed || []).concat(state.showCheck ? (data.check || []) : []);
+      const matched = pool.filter((job) => {
+        if (state.work && (job.workType || "remote") !== state.work) return false;
+        if (state.category && job.category !== state.category) return false;
+        return true;
+      });
+      document.querySelectorAll("#entry-work [data-work]").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String((chip.dataset.work || "") === state.work));
+      });
+      document.querySelectorAll("#entry-category [data-category]").forEach((chip) => {
+        chip.setAttribute("aria-pressed", String((chip.dataset.category || "") === state.category));
+      });
+      const results = document.getElementById("entry-results");
+      if (results) {
+        results.textContent = matched.length + (matched.length === 1 ? " role" : " roles");
+      }
+      const list = document.getElementById("entry-list");
+      if (list) {
+        list.innerHTML = matched.length
+          ? matched.map((job) => jobCard(job, {
+            eligibility: confirmed.has(job.applyUrl) ? "confirmed" : "check",
+            place: data.tab || "UK",
+          })).join("")
+          : "<li class='empty panel'>No entry-level roles match. Clear a filter, or turn on roles to check.</li>";
+      }
+    }
+    const work = document.getElementById("entry-work");
+    const categories = document.getElementById("entry-category");
+    if (work) {
+      work.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-work]");
+        if (!chip) return;
+        state.work = chip.dataset.work || "";
+        paint();
+      });
+    }
+    if (categories) {
+      categories.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-category]");
+        if (!chip) return;
+        state.category = chip.dataset.category || "";
+        paint();
+      });
+    }
+    const toggle = document.getElementById("show-check");
+    if (toggle) {
+      toggle.addEventListener("change", () => {
+        state.showCheck = toggle.checked;
+        paint();
+      });
+    }
+    const copy = document.getElementById("copy-link");
+    if (copy) {
+      copy.addEventListener("click", async () => {
+        const url = copy.getAttribute("data-copy") || location.href;
+        try {
+          await navigator.clipboard.writeText(url);
+          copy.textContent = "Link copied";
+        } catch (error) {
+          copy.textContent = "Copy from the address bar";
+        }
+      });
+    }
+    paint();
   }
 
   function stat(value, label) {
@@ -693,7 +785,8 @@
     return Date.now() - then <= hours * 3600 * 1000;
   }
 
-  function jobCard(job) {
+  function jobCard(job, extra) {
+    extra = extra || {};
     const source = (job.sources || []).find((item) => item.url === job.applyUrl) || (job.sources || [])[0] || { name: "the listing", url: job.applyUrl };
     const others = (job.sources || []).filter((item) => item.url !== source.url);
     const companyLink = companyHref(job.companySlug);
@@ -709,7 +802,7 @@
     const snippet = job.snippet ? "<p class='snippet'>" + esc(job.snippet) + "</p>" : "";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + ukBadge(job) + visaBadges(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + eligibilityBadge(job, extra) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + company + " · " + locationHtml(job.location) + "</div>" +
@@ -769,6 +862,16 @@
     const labels = {remote: "Remote", hybrid: "Hybrid", onsite: "On-site"};
     const type = job.workType || "remote";
     return "<span class='level'>" + esc(labels[type] || "On-site") + "</span>";
+  }
+
+  function eligibilityBadge(job, extra) {
+    if (extra && extra.eligibility === "confirmed") {
+      return "<span class='badge good'>" + esc(extra.place || "UK") + " confirmed</span>";
+    }
+    if (extra && extra.eligibility === "check") {
+      return "<span class='badge'>Check eligibility</span>";
+    }
+    return ukBadge(job);
   }
 
   function ukBadge(job) {

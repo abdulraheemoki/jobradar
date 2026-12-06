@@ -105,6 +105,7 @@ def _merge(group: list[dict], key: str) -> dict:
         "countries": countries,
         "sponsorship": _pick_sponsorship(group),
         "gulfNote": bool(primary.get("gulfNote")),
+        "yearsBlock": any(bool(job.get("yearsBlock")) for job in group),
         "snippet": snippet,
         "salary": salary,
         "sources": sources,

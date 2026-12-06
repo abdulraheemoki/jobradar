@@ -63,6 +63,12 @@ SITEMAP_PATHS = [
     "others/",
     "country-boards/",
     "about/",
+    "entry-level/uk/",
+    "entry-level/nigeria/",
+    "entry-level/uae/",
+    "entry-level/saudi-arabia/",
+    "entry-level/qatar/",
+    "entry-level/kuwait/",
 ]
 
 
@@ -96,7 +102,7 @@ def write_pages(site: Path) -> None:
         section_attr = f' data-section="{section}"' if section else ""
         full_title = title if title == SITE_NAME else f"{title} · {SITE_NAME}"
         heading = {
-            "home": SITE_NAME,
+            "home": "Entry-level jobs you can do from the UK",
             "jobs": "Live jobs",
             "companies": "Companies",
             "company": "Company",
@@ -141,7 +147,8 @@ def write_pages(site: Path) -> None:
 </div>
 <nav class="wrap nav" aria-label="Primary">
 <a href="{root}"{current("home")}>Home</a>
-<a href="{root}jobs/"{current("jobs")}>Jobs</a>
+<a href="{root}entry-level/uk/"{current("entry")}>Entry level</a>
+<a href="{root}jobs/"{current("jobs")}>All jobs</a>
 <a href="{root}companies/"{current("companies")}>Companies</a>
 <a href="{root}#directory">Directory</a>
 <a href="{root}about/"{current("about")}>How it works</a>

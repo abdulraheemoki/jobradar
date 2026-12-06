@@ -27,6 +27,7 @@ from rwh.companies import _workplace_from_location
 from rwh.jobs import _job
 from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
+from rwh.curated import curated_bucket
 from rwh.pages import pages_origin
 
 
@@ -378,6 +379,51 @@ class EntryFilterTests(unittest.TestCase):
         self.assertTrue(entry_level_allowed("Graduate Trainee"))
         self.assertTrue(entry_level_allowed("NYSC Intern"))
         self.assertEqual(classify("Business Development Representative"), "sales")
+
+
+class CuratedListTests(unittest.TestCase):
+    def job(self, **extra):
+        base = {
+            "title": "Graduate Marketing Assistant",
+            "location": "London, United Kingdom",
+            "snippet": "",
+            "category": "marketing",
+            "level": "entry",
+        }
+        base.update(extra)
+        return base
+
+    def test_entry_level_and_place(self):
+        self.assertEqual(curated_bucket("gb", self.job()), "confirmed")
+        self.assertEqual(curated_bucket("gb", self.job(title="Senior Marketing Manager")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(title="Marketing Manager")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(title="Director of Marketing")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(title="VP of Marketing")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(title="Principal Marketing Lead")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(snippet="We need 3+ years of experience")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(snippet="0-2 years of experience")), "confirmed")
+        self.assertEqual(
+            curated_bucket("gb", self.job(title="Graduate Management Accountant", category="finance")),
+            "confirmed",
+        )
+        self.assertEqual(
+            curated_bucket("gb", self.job(title="Graduate Analyst", location="Anywhere in the World")),
+            "check",
+        )
+        self.assertEqual(
+            curated_bucket("gb", self.job(title="Graduate Analyst", location="Anywhere in the World", snippet="Headquarters: Remote, Spain")),
+            "exclude",
+        )
+        self.assertEqual(curated_bucket("gb", self.job(title="Graduate Analyst", location="Berlin, Germany")), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(title="Graduate Analyst", location="Europe")), "check")
+        nigeria = self.job(title="NYSC Graduate Trainee", location="Lagos, Nigeria", category="hr")
+        self.assertEqual(curated_bucket("ng", nigeria), "confirmed")
+        self.assertEqual(curated_bucket("gb", nigeria), "exclude")
+        self.assertEqual(curated_bucket("gb", self.job(category="software")), "exclude")
+        self.assertEqual(
+            curated_bucket("ae", self.job(title="Graduate Admin Assistant", location="Dubai", category="admin")),
+            "confirmed",
+        )
 
 
 class PagesOriginTests(unittest.TestCase):

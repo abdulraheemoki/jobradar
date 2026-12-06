@@ -166,7 +166,19 @@ button, .button {
   border: 1px solid var(--teal);
 }
 .button.small { min-height: 44px; }
-.actions, .entry-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0 0.2rem; }
+.actions, .entry-links, .switcher { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0 0.2rem; }
+.switcher a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 700;
+}
+.switcher a[aria-current="page"] { background: var(--teal); color: #fffdf8; }
 .entry-links { margin-top: 0.9rem; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.8rem 0; }
