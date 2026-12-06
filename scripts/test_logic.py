@@ -28,6 +28,7 @@ from rwh.jobs import _job
 from rwh.merge import dedupe
 from rwh.parse_readme import parse_readme
 from rwh.curated import curated_bucket
+from rwh.public_sector import PORTALS, can_integrate
 from rwh.pages import pages_origin
 
 
@@ -424,6 +425,28 @@ class CuratedListTests(unittest.TestCase):
             curated_bucket("ae", self.job(title="Graduate Admin Assistant", location="Dubai", category="admin")),
             "confirmed",
         )
+
+
+class PublicSectorTests(unittest.TestCase):
+    def test_nothing_is_copied_without_a_permitted_feed(self):
+        self.assertGreater(len(PORTALS), 10)
+        for portal in PORTALS:
+            self.assertFalse(can_integrate(portal))
+            self.assertFalse(portal["integrated"])
+            self.assertTrue(portal["how_to_apply"])
+            self.assertTrue(portal["url"].startswith("https://"))
+
+    def test_a_public_graduate_role_would_join_the_uk_list(self):
+        job = {
+            "title": "Graduate HR Assistant",
+            "location": "Leeds, United Kingdom",
+            "snippet": "No experience required.",
+            "category": "hr",
+            "publicSector": True,
+        }
+        self.assertEqual(curated_bucket("gb", job), "confirmed")
+        blocked = dict(job, title="Senior HR Manager", snippet="5+ years of experience")
+        self.assertEqual(curated_bucket("gb", blocked), "exclude")
 
 
 class PagesOriginTests(unittest.TestCase):

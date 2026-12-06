@@ -11,6 +11,7 @@ from pathlib import Path
 
 from rwh.companies import company_slug, sync_companies, sync_extra_employers
 from rwh.countries import COUNTRIES, COUNTRY_BOARDS, EXTRA_EMPLOYERS
+from rwh.public_sector import fetch_public_sector, government_section
 from rwh.keyed_feeds import fetch_keyed
 from rwh.sponsors import load_sponsor_names, mark_uk_sponsors
 from rwh.content import discover_feeds
@@ -74,6 +75,8 @@ def main() -> None:
     keyed_jobs, keyed_report = fetch_keyed(client)
     source_report.extend(keyed_report)
     board_jobs.extend(keyed_jobs)
+    public_jobs, public_report = fetch_public_sector(client)
+    board_jobs.extend(public_jobs)
     extra_entries, extra_index, extra_failures = sync_extra_employers(client, EXTRA_EMPLOYERS)
     companies.extend(extra_entries)
     company_index.extend(extra_index)
@@ -131,6 +134,7 @@ def main() -> None:
         "sponsorRegister": "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers",
         "sponsorWarning": sponsor_warning,
         "schedule": "Every 6 hours, plus manual runs from GitHub Actions. The UK sponsor register refreshes weekly.",
+        "publicPortals": public_report,
     }
     catalog = public_catalog(sections)
     catalog.append({
@@ -149,6 +153,7 @@ def main() -> None:
         ],
         "groups": [],
     })
+    catalog.append(government_section())
     write_json(SITE / "data" / "meta.json", meta)
     write_json(SITE / "data" / "catalog.json", {"updatedAt": now, "upstream": UPSTREAM, "license": "CC0-1.0", "sections": catalog})
     public_jobs = slim_jobs(merged)
@@ -366,6 +371,7 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "sponsorship": job.get("sponsorship") or "unknown",
                 "ukSponsor": bool(job.get("ukSponsor")),
                 "gulfNote": bool(job.get("gulfNote")),
+                "publicSector": bool(job.get("publicSector")),
                 "snippet": job.get("snippet") or "",
                 "salary": clean_salary(job.get("salary")),
                 "sources": _public_sources(job),

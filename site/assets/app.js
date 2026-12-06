@@ -53,6 +53,7 @@
     "law-finance": "law/",
     others: "others/",
     "country-boards": "country-boards/",
+    "government-portals": "government/",
   };
   const SOURCE_LABEL = {
     remotive: "Remotive",
@@ -443,6 +444,11 @@
       "<div class='chips' role='group' aria-labelledby='country-label' id='country-chips'>" + countryChips((meta.countries || FALLBACK_COUNTRIES), {}) + "</div>" +
       "<p class='filter-label' id='visa-label'>Visa sponsorship</p>" +
       "<div class='chips' role='group' aria-labelledby='visa-label' id='visa-chips'>" + multiChips("visa", VISA_OPTIONS, {}) + "</div>" +
+      "<p class='filter-label' id='sector-label'>Sector</p>" +
+      "<div class='chips' role='group' aria-labelledby='sector-label' id='sector-chips'>" +
+      "<button type='button' class='chip' data-sector='public' aria-pressed='false'>Official / Public sector <span class='count'>0</span></button>" +
+      "</div>" +
+      "<p class='muted'>Portals without a feed we may copy are listed on <a href='" + esc(href("government/")) + "'>Government & official portals</a>.</p>" +
       "<div class='filters'>" +
       "<label>Region <select id='region'>" + regionOptions() + "</select></label>" +
       "<label>Source <select id='source'><option value=''>All sources</option>" + sources + "</select></label>" +
@@ -460,6 +466,7 @@
     state.work = state.work || [];
     state.country = state.country || [];
     state.visa = state.visa || [];
+    state.sector = state.sector || false;
     const search = document.getElementById("job-search");
     const region = document.getElementById("region");
     const source = document.getElementById("source");
@@ -480,6 +487,16 @@
       const matched = filterJobs(jobs, state);
       paintLevelChips(jobs, state);
       paintChoiceChips(jobs, state);
+      const sectorChip = document.querySelector("#sector-chips [data-sector='public']");
+      if (sectorChip) {
+        sectorChip.setAttribute("aria-pressed", String(!!state.sector));
+        const saved = state.sector;
+        state.sector = false;
+        const publicCount = jobs.filter((job) => job.publicSector && matchesExcept(job, state, "sector")).length;
+        state.sector = saved;
+        const count = sectorChip.querySelector(".count");
+        if (count) count.textContent = String(publicCount);
+      }
       document.getElementById("results").textContent = matched.length + (matched.length === 1 ? " role" : " roles");
       document.getElementById("list").innerHTML = matched.length
         ? matched.slice(0, state.limit).map(jobCard).join("")
@@ -501,6 +518,16 @@
       state.limit = 30;
       paint();
     });
+    const sectorBox = document.getElementById("sector-chips");
+    if (sectorBox) {
+      sectorBox.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-sector]");
+        if (!chip) return;
+        state.sector = !state.sector;
+        state.limit = 30;
+        paint();
+      });
+    }
     ["work", "country", "visa"].forEach((field) => {
       const box = document.getElementById(field + "-chips");
       if (!box) return;
@@ -526,6 +553,7 @@
       state.work = [];
       state.country = [];
       state.visa = [];
+      state.sector = false;
       state.limit = 30;
       search.value = "";
       region.value = "";
@@ -549,6 +577,7 @@
       state.work = next.work || [];
       state.country = next.country || [];
       state.visa = next.visa || [];
+      state.sector = !!next.sector;
       search.value = state.q;
       region.value = state.region;
       source.value = state.source;
@@ -637,6 +666,7 @@
     if (skip !== "work" && state.work && state.work.length && !state.work.includes(job.workType || "remote")) return false;
     if (skip !== "country" && state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
     if (skip !== "visa" && state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
+    if (skip !== "sector" && state.sector && !job.publicSector) return false;
     if (!regionMatch(job, state.region)) return false;
     if (!passesEntry(job, state.levels)) return false;
     if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
@@ -710,6 +740,7 @@
       work: (params.get("work") || "").split(",").map((item) => item.trim()).filter((item) => WORK_TYPES.some(([id]) => id === item)),
       country: (params.get("country") || "").split(",").map((item) => item.trim()).filter((item) => COUNTRY_CODES.has(item)),
       visa: (params.get("visa") || "").split(",").map((item) => item.trim()).filter((item) => VISA_OPTIONS.some(([id]) => id === item)),
+      sector: params.get("sector") === "public",
     };
   }
 
@@ -725,6 +756,7 @@
     if (state.work && state.work.length) params.set("work", state.work.join(","));
     if (state.country && state.country.length) params.set("country", state.country.join(","));
     if (state.visa && state.visa.length) params.set("visa", state.visa.join(","));
+    if (state.sector) params.set("sector", "public");
     const query = params.toString();
     const next = location.pathname + (query ? "?" + query : "");
     if (next !== location.pathname + location.search) history.replaceState(null, "", next);
@@ -738,6 +770,7 @@
       if (state.work && state.work.length && !state.work.includes(job.workType || "remote")) return false;
       if (state.country && state.country.length && !(job.countries || []).some((code) => state.country.includes(code))) return false;
       if (state.visa && state.visa.length && !state.visa.includes(visaBucket(job))) return false;
+      if (state.sector && !job.publicSector) return false;
       if (!regionMatch(job, state.region)) return false;
       if (!passesEntry(job, state.levels)) return false;
       if (state.source && !(job.sources || []).some((source) => source.id === state.source)) return false;
@@ -802,7 +835,7 @@
     const snippet = job.snippet ? "<p class='snippet'>" + esc(job.snippet) + "</p>" : "";
     return (
       "<li class='job'>" +
-      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + eligibilityBadge(job, extra) + visaBadges(job) + "</span>" +
+      "<div class='job-top'><span class='badges'>" + roleTag(job) + levelBadge(job) + workBadge(job) + publicBadge(job) + eligibilityBadge(job, extra) + visaBadges(job) + "</span>" +
       "<time class='when' datetime='" + esc(job.postedAt || "") + "'>" + esc(formatWhen(job.postedAt)) + "</time></div>" +
       "<h3>" + esc(job.title) + "</h3>" +
       "<div class='meta'>" + company + " · " + locationHtml(job.location) + "</div>" +
@@ -862,6 +895,11 @@
     const labels = {remote: "Remote", hybrid: "Hybrid", onsite: "On-site"};
     const type = job.workType || "remote";
     return "<span class='level'>" + esc(labels[type] || "On-site") + "</span>";
+  }
+
+  function publicBadge(job) {
+    if (!job.publicSector) return "";
+    return "<span class='badge good' title='Copied from an official portal whose terms allow reuse.'>Official / Public sector</span>";
   }
 
   function eligibilityBadge(job, extra) {
@@ -1101,6 +1139,9 @@
       return;
     }
     let extra = "";
+    if (section.id === "government-portals") {
+      extra = "<p>These are the official places to apply. JobRadar copies vacancies only when a portal publishes a feed and its terms allow reuse. The note on each card says how to apply there yourself.</p>";
+    }
     if (section.id === "job-boards" || section.id === "job-boards-aggregators") {
       extra = await jobPreview(section.id);
     }

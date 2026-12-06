@@ -35,6 +35,7 @@ PAGES = [
     ("law/index.html", "section", "law-finance", "Law & finance", 1),
     ("others/index.html", "section", "others", "Others", 1),
     ("country-boards/index.html", "section", "country-boards", "Country job boards", 1),
+    ("government/index.html", "section", "government-portals", "Government & official portals", 1),
     ("about/index.html", "about", None, "How this works", 1),
     ("s/index.html", "section", None, "Directory", 1),
 ]
@@ -62,6 +63,7 @@ SITEMAP_PATHS = [
     "law/",
     "others/",
     "country-boards/",
+    "government/",
     "about/",
     "entry-level/uk/",
     "entry-level/nigeria/",
