@@ -702,7 +702,7 @@ def _smartrecruiters(client: PoliteClient, token: str) -> list[dict]:
     jobs = []
     offset = 0
     total = None
-    while offset < 400:
+    while offset < 1000:
         status, _headers, body, _final = client.get(
             f"https://api.smartrecruiters.com/v1/companies/{token}/postings?limit=100&offset={offset}",
             timeout=25,
@@ -857,9 +857,19 @@ def _location_text(value) -> str:
         return "; ".join(part for part in parts if part)
     if isinstance(value, dict):
         parts = []
+        codes = {
+            "kw": "Kuwait",
+            "ae": "United Arab Emirates",
+            "sa": "Saudi Arabia",
+            "qa": "Qatar",
+            "ng": "Nigeria",
+            "gb": "United Kingdom",
+            "uk": "United Kingdom",
+        }
         for key in ("name", "city", "region", "state", "country", "countryCode", "location"):
             item = value.get(key)
             if isinstance(item, str) and item.strip():
-                parts.append(item.strip())
+                text = item.strip()
+                parts.append(codes.get(text.lower(), text))
         return ", ".join(dict.fromkeys(parts))
     return str(value)

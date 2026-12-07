@@ -22,7 +22,12 @@ def dedupe(jobs: list[dict]) -> list[dict]:
         company = norm_key(job.get("company") or "")
         title = norm_key(job.get("title") or "")
         if company and title:
-            key = f"{company}|{title}"
+            from rwh.countries import location_countries
+            places = location_countries(job.get("location") or "")
+            # The same title in two countries is two jobs. Two boards with no
+            # named country still collapse together.
+            suffix = ",".join(places)
+            key = f"{company}|{title}|{suffix}" if suffix else f"{company}|{title}"
         else:
             key = job.get("applyUrl") or f"row-{len(order)}-{len(grouped)}"
         if key not in grouped:
@@ -39,7 +44,7 @@ def _merge(group: list[dict], key: str) -> dict:
         return job.get("postedAt") or ""
 
     def rank(job: dict) -> tuple:
-        score = {"official": 3, "employer": 2, "trusted": 1}.get(tier_for(job), 0)
+        score = {"official": 4, "employer": 3, "trusted": 2, "aggregator": 1}.get(tier_for(job), 0)
         return (score, job.get("postedAt") or "")
 
     primary = sorted(group, key=rank, reverse=True)[0]

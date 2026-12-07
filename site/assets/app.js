@@ -64,6 +64,7 @@
     ["official", "Official"],
     ["employer", "Employer direct"],
     ["trusted", "Trusted board"],
+    ["aggregator", "Aggregator, verified advertiser"],
   ];
   const TIER_LABEL = Object.fromEntries(TIERS);
   const COUNTRY_CODES = new Set(FALLBACK_COUNTRIES.map((country) => country.code));
@@ -280,10 +281,21 @@
     const list = entry
       ? curatedMarkup(entry)
       : "<p class='panel'>The entry-level list appears after the next refresh.</p>";
+    const places = meta.countryStats || [];
+    const placeCards = places.map((place) => (
+      "<article class='card'>" +
+      "<h3>" + esc(place.name) + "</h3>" +
+      "<p class='muted'>" + esc(String(place.total || 0)) + " roles name " + esc(place.name) + ". " +
+      esc(String(place.onsite || 0)) + " are on-site or hybrid. " +
+      esc(String(place.entry || 0)) + " are entry-level.</p>" +
+      "<p><a href='" + esc(href("jobs/?country=" + place.code)) + "'>All " + esc(place.name) + " jobs</a> · " +
+      "<a href='" + esc(href("entry-level/" + place.slug + "/")) + "'>Entry-level</a></p></article>"
+    )).join("");
     app.innerHTML = shell(meta, "home",
       "<section class='hero' id='entry'>" +
       list +
       "<p><a class='button secondary' href='" + esc(href("jobs/")) + "'>All roles, every level</a></p>" +
+      (placeCards ? "<h2>Jobs by country</h2><div class='directory'>" + placeCards + "</div>" : "") +
       "</section>" +
       "<section id='directory'><h2>The directory</h2>" +
       "<p class='muted'>Every section of the awesome-remote-job list. New entries show up on the next refresh, with no editing by hand.</p>" +
@@ -339,8 +351,19 @@
   }
 
   function bindCurated(data) {
-    const state = { work: "", category: "", showCheck: false };
+    const confirmedCount = (data.confirmed || []).length;
+    const showByDefault = confirmedCount < 10 && (data.check || []).length > 0;
+    const state = { work: "", category: "", showCheck: showByDefault };
     const confirmed = new Set((data.confirmed || []).map((job) => job.applyUrl));
+    const toggle = document.getElementById("show-check");
+    if (toggle && showByDefault) {
+      toggle.checked = true;
+      const note = document.createElement("p");
+      note.className = "muted";
+      note.id = "check-note";
+      note.textContent = "Fewer than 10 roles name this country, so roles to check are shown as well. They do not name the country outright.";
+      toggle.parentElement.insertAdjacentElement("afterend", note);
+    }
     function paint() {
       const pool = (data.confirmed || []).concat(state.showCheck ? (data.check || []) : []);
       const matched = pool.filter((job) => {
@@ -386,7 +409,6 @@
         paint();
       });
     }
-    const toggle = document.getElementById("show-check");
     if (toggle) {
       toggle.addEventListener("change", () => {
         state.showCheck = toggle.checked;
@@ -480,7 +502,14 @@
       state.posted = posted.value;
       state.levels = normaliseLevels(state.levels);
       writeJobParams(state);
-      const matched = filterJobs(jobs, state);
+      let matched = filterJobs(jobs, state);
+      if (state.country && state.country.length) {
+        matched = matched.slice().sort((a, b) => {
+          const aNamed = (a.namedCountries || []).some((code) => state.country.includes(code));
+          const bNamed = (b.namedCountries || []).some((code) => state.country.includes(code));
+          return Number(bNamed) - Number(aNamed);
+        });
+      }
       paintLevelChips(jobs, state);
       paintChoiceChips(jobs, state);
       paintTierChips(jobs, state);
@@ -891,6 +920,7 @@
       official: "Copied from an official portal whose terms allow reuse.",
       employer: "Copied from the employer's own career site.",
       trusted: "Copied from a moderated board that allows reuse.",
+      aggregator: "Copied from a keyed job-search API. The advertiser is named, and anonymous or scam-like ads are left out.",
     };
     return "<span class='badge good' title='" + esc(titles[job.tier] || "") + "'>" + esc(label) + "</span>";
   }

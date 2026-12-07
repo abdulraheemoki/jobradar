@@ -50,6 +50,17 @@ jobs:
       - name: Refresh feeds and build the site
         env:
           REED_API_KEY: ${{ secrets.REED_API_KEY }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+          JOOBLE_API_KEYS: ${{ secrets.JOOBLE_API_KEYS }}
+          JOOBLE_API_KEY_GB: ${{ secrets.JOOBLE_API_KEY_GB }}
+          JOOBLE_API_KEY_AE: ${{ secrets.JOOBLE_API_KEY_AE }}
+          JOOBLE_API_KEY_SA: ${{ secrets.JOOBLE_API_KEY_SA }}
+          JOOBLE_API_KEY_QA: ${{ secrets.JOOBLE_API_KEY_QA }}
+          JOOBLE_API_KEY_KW: ${{ secrets.JOOBLE_API_KEY_KW }}
+          JOOBLE_API_KEY_NG: ${{ secrets.JOOBLE_API_KEY_NG }}
+          CAREERJET_API_KEY: ${{ secrets.CAREERJET_API_KEY }}
         run: python scripts/pipeline.py
 
       - name: Configure GitHub Pages

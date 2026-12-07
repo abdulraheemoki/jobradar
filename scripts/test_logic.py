@@ -37,6 +37,7 @@ from rwh.credibility import (
     scam_reason,
     sources_for,
 )
+from rwh.keyed_feeds import _keyed_ok, fetch_careerjet
 from rwh.jobs import WWR_FEEDS
 from rwh.pages import pages_origin
 
@@ -361,6 +362,14 @@ class DedupeTests(unittest.TestCase):
         self.assertEqual(merged[0]["regions"], ["Worldwide"])
         self.assertEqual(merged[0]["postedAt"], "2026-12-06T00:00:00Z")
 
+    def test_same_title_in_two_countries_stays_two_jobs(self):
+        jobs = [
+            {"title": "Account Manager", "company": "Delivery Hero", "applyUrl": "https://example.com/kw", "location": "Kuwait City, Kuwait", "postedAt": "2026-12-01T00:00:00Z", "sourceId": "company"},
+            {"title": "Account Manager", "company": "Delivery Hero", "applyUrl": "https://example.com/qa", "location": "Doha, Qatar", "postedAt": "2026-12-02T00:00:00Z", "sourceId": "company"},
+        ]
+        merged = dedupe(jobs)
+        self.assertEqual(len(merged), 2)
+
 
 class UkEligibilityTests(unittest.TestCase):
     def test_open_from_the_uk(self):
@@ -464,7 +473,7 @@ class PublicSectorTests(unittest.TestCase):
 class CredibilityTests(unittest.TestCase):
     def test_low_trust_feeds_are_not_copied(self):
         dropped = {item["id"] for item in DROPPED_FEEDS}
-        for source_id in ("remotive", "remoteok", "workingnomads", "jobicy", "himalayas", "arbeitnow", "adzuna", "jooble"):
+        for source_id in ("remotive", "remoteok", "workingnomads", "jobicy", "himalayas", "arbeitnow"):
             self.assertIn(source_id, dropped)
         self.assertTrue(any(item["name"] == "We Work Remotely" for item in sources_for("remote")))
         self.assertFalse(any(item["name"] == "Remotive" for item in sources_for("remote")))
@@ -483,9 +492,9 @@ class CredibilityTests(unittest.TestCase):
         self.assertTrue(any(item["name"] == "Monzo" for item in sources_for("gb")))
         self.assertTrue(any(item["name"] == "Careem" for item in sources_for("ae")))
         self.assertTrue(any(item["name"] == "FairMoney" for item in sources_for("ng")))
-        self.assertEqual(sources_for("sa"), [])
-        self.assertEqual(sources_for("qa"), [])
-        self.assertEqual(sources_for("kw"), [])
+        self.assertTrue(any(item["name"] == "Tamara" for item in sources_for("sa")))
+        self.assertTrue(any(item["name"] == "Delivery Hero" for item in sources_for("qa")))
+        self.assertTrue(any(item["name"] == "Delivery Hero" for item in sources_for("kw")))
 
     def test_scam_patterns_are_dropped_and_ordinary_roles_stay(self):
         base = {
@@ -501,6 +510,16 @@ class CredibilityTests(unittest.TestCase):
         self.assertEqual(scam_reason(dict(base, title="Earn $200 a day from home")), "earn-daily claim")
         self.assertEqual(scam_reason(dict(base, snippet="Apply via WhatsApp only.")), "WhatsApp-only contact")
         self.assertEqual(scam_reason(dict(base, company="Confidential")), "no company name")
+        self.assertEqual(scam_reason(dict(base, snippet="No interview required. Start immediately.")), "no interview required")
+        anonymous = dict(base, company="Confidential", sourceId="adzuna")
+        self.assertFalse(_keyed_ok(anonymous))
+        agency = dict(base, company="Hays", snippet="On behalf of our client.", sourceId="jooble", applyUrl="https://example.com/j")
+        self.assertFalse(_keyed_ok(agency))
+        direct = dict(base, company="Monzo", sourceId="reed", applyUrl="https://example.com/reed")
+        self.assertTrue(_keyed_ok(direct))
+        self.assertEqual(fetch_careerjet(None)[1]["status"], "skipped")
+        self.assertEqual(fetch_careerjet(None)[0], [])
+        self.assertTrue(employer_allowed("Delivery Hero"))
         self.assertIsNone(scam_reason(dict(base, title="WhatsApp marketing assistant", snippet="Earn £28,000 a year.")))
         self.assertFalse(keep_job({"title": "Engineer", "company": "ConsenSys", "sourceId": "company", "snippet": ""}))
         remoteok = dict(base, company="Acme", sourceId="remoteok")

@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import re
 
-TIERS = ("official", "employer", "trusted")
+TIERS = ("official", "employer", "trusted", "aggregator")
 TIER_LABEL = {
     "official": "Official",
     "employer": "Employer direct",
     "trusted": "Trusted board",
+    "aggregator": "Aggregator, verified advertiser",
 }
 
 # Professions the curated pages and the employer caps prefer.
@@ -74,16 +75,6 @@ DROPPED_FEEDS = [
         "why": "An aggregator, mostly developer roles, not reviewed for this audience.",
     },
     {
-        "id": "adzuna",
-        "name": "Adzuna",
-        "why": "Republishes ads from other sites, including expired ones.",
-    },
-    {
-        "id": "jooble",
-        "name": "Jooble",
-        "why": "Republishes ads from other sites, including expired ones.",
-    },
-    {
         "id": "wwr-programming",
         "name": "We Work Remotely programming",
         "why": "A developer-only feed. The other We Work Remotely categories are still copied.",
@@ -104,9 +95,16 @@ EMPLOYERS = [
     {"name": "Pleo", "places": ["gb"], "why": "Spend-management company used in the UK, with finance roles on its own board."},
     {"name": "Patients Know Best", "places": ["gb"], "why": "UK health company. Roles come from its own career board."},
     {"name": "Careem", "places": ["ae"], "why": "Dubai-based company. Roles come from Careem's own Greenhouse board."},
+    {"name": "Delivery Hero", "places": ["ae", "sa", "qa", "kw", "ng"], "why": "Parent of Talabat. Roles come from Delivery Hero's own SmartRecruiters board, including Kuwait City."},
+    {"name": "Tamara", "places": ["ae", "sa"], "why": "Gulf consumer-finance company. Roles come from Tamara's own Greenhouse board in Riyadh and Dubai."},
+    {"name": "Aldar", "places": ["ae"], "why": "Abu Dhabi developer. Roles come from Aldar's own Lever board."},
     {"name": "Moniepoint", "places": ["ng"], "why": "Nigerian business-banking company. Roles come from its own Greenhouse board."},
     {"name": "Kuda", "places": ["ng"], "why": "Nigerian digital bank. Roles come from Kuda's own Workable board."},
     {"name": "FairMoney", "places": ["ng"], "why": "Nigerian digital lender, with Lagos roles on its own Workable board."},
+    {"name": "PalmPay", "places": ["ng"], "why": "Nigerian payments company. Roles come from PalmPay's own SmartRecruiters board."},
+    {"name": "Legal & General", "places": ["gb"], "why": "UK insurer, including a graduate programme, on its own SmartRecruiters board."},
+    {"name": "Auto Trader", "places": ["gb"], "why": "UK marketplace. Roles come from Auto Trader's own Greenhouse board."},
+    {"name": "Wise", "places": ["gb", "remote"], "why": "UK payments company. Roles come from Wise's own SmartRecruiters board, not the unrelated greenhouse slug."},
     {"name": "Andela", "places": ["ng", "remote"], "why": "Founded in Nigeria, with a public Ashby board."},
     {"name": "GitLab", "places": ["remote"], "why": "Established remote company. Roles come from GitLab's own Greenhouse board."},
     {"name": "Automattic", "places": ["remote"], "why": "Established remote company behind WordPress.com. Roles come from its own board."},
@@ -147,6 +145,7 @@ DROPPED_EMPLOYERS = [
 
 _TRUSTED_IDS = {board["id"] for board in BOARDS}
 _CURATED_IDS = {board["id"] for board in BOARDS if board["curated"]}
+AGGREGATOR_IDS = {"adzuna", "jooble"}
 _EMPLOYER_KEYS = {}
 
 _FEE = re.compile(
@@ -166,9 +165,18 @@ _WHATSAPP = re.compile(
     r"\bsend (?:your )?(?:cv|resume) (?:to|on|via) whatsapp\b|\bwa\.me/",
     re.I,
 )
+_NO_INTERVIEW = re.compile(
+    r"\bno interview(?:s)? (?:required|needed|necessary)\b",
+    re.I,
+)
+_AGENCY_POST = re.compile(
+    r"\b(on behalf of (?:our |a |the )?client|our client is hiring|recruitment consultant is seeking)\b",
+    re.I,
+)
 _NO_COMPANY = re.compile(
     r"^(company not listed|confidential|undisclosed|unnamed|n/?a|not disclosed|a company|"
-    r"stealth(?: startup)?|private company|anonymous|hiring company|unknown|none)$",
+    r"stealth(?: startup)?|private company|anonymous|hiring company|unknown|none|"
+    r"a client|our client|private advertiser|unknown employer|undisclosed employer)$",
     re.I,
 )
 
@@ -214,7 +222,15 @@ def scam_reason(job: dict) -> str | None:
         return "earn-daily claim"
     if _WHATSAPP.search(blob):
         return "WhatsApp-only contact"
+    if _NO_INTERVIEW.search(blob):
+        return "no interview required"
     return None
+
+
+def agency_repost(job: dict) -> bool:
+    """True when the advert says it is posted for an unnamed client."""
+    blob = " ".join([job.get("title") or "", job.get("snippet") or "", job.get("summary") or ""])
+    return bool(_AGENCY_POST.search(blob))
 
 
 def tier_for(job: dict) -> str:
@@ -229,12 +245,16 @@ def tier_for(job: dict) -> str:
         return "employer" if employer_allowed(job.get("company") or "") else ""
     if source in _TRUSTED_IDS:
         return "trusted"
+    if source in AGGREGATOR_IDS:
+        return "aggregator"
     return ""
 
 
 def keep_job(job: dict) -> bool:
     """Stamp a tier and return False when the job should not be copied."""
     if scam_reason(job):
+        return False
+    if job.get("sourceId") in AGGREGATOR_IDS and (job.get("agencyPost") or agency_repost(job)):
         return False
     tier = tier_for(job)
     if not tier:
@@ -259,7 +279,7 @@ def curated_tier_ok(job: dict) -> bool:
 
 
 def best_tier(jobs: list[dict]) -> str:
-    rank = {"official": 3, "employer": 2, "trusted": 1}
+    rank = {"official": 4, "employer": 3, "trusted": 2, "aggregator": 1}
     found = [tier_for(job) for job in jobs]
     found = [tier for tier in found if tier]
     if not found:

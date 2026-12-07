@@ -156,9 +156,10 @@ def main() -> None:
         "groups": [],
     })
     catalog.append(government_section())
-    write_json(SITE / "data" / "meta.json", meta)
     write_json(SITE / "data" / "catalog.json", {"updatedAt": now, "upstream": UPSTREAM, "license": "CC0-1.0", "sections": catalog})
     public_jobs = slim_jobs(merged)
+    meta["countryStats"] = country_stats(public_jobs)
+    write_json(SITE / "data" / "meta.json", meta)
     write_json(SITE / "data" / "jobs.json", {"updatedAt": now, "jobs": public_jobs})
     write_entry_pages(SITE, public_jobs, now)
     write_sitemap(SITE)
@@ -314,6 +315,38 @@ def write_company_files(companies: list[dict], index: list[dict]) -> None:
             path.unlink()
 
 
+def _named_countries(job: dict, location: str) -> list[str]:
+    from rwh.countries import location_countries
+
+    return location_countries(f"{location} {job.get('title') or ''}")
+
+
+def country_stats(jobs: list[dict]) -> list[dict]:
+    """Counts of roles that name the country, not worldwide remotes tagged with every code."""
+    from rwh.countries import COUNTRIES
+
+    rows = []
+    for country in COUNTRIES:
+        code = country["code"]
+        named = [job for job in jobs if code in (job.get("namedCountries") or [])]
+        rows.append({
+            "code": code,
+            "name": country["name"],
+            "slug": {
+                "gb": "uk",
+                "ng": "nigeria",
+                "ae": "uae",
+                "sa": "saudi-arabia",
+                "qa": "qatar",
+                "kw": "kuwait",
+            }[code],
+            "total": len(named),
+            "onsite": sum(1 for job in named if job.get("workType") in {"onsite", "hybrid"}),
+            "entry": sum(1 for job in named if job.get("level") in {"internship", "entry"}),
+        })
+    return rows
+
+
 def _uk_fields(job: dict, location: str) -> dict:
     from rwh.classify import entry_level_allowed, uk_eligibility
 
@@ -376,6 +409,7 @@ def slim_jobs(jobs: list[dict]) -> list[dict]:
                 "gulfNote": bool(job.get("gulfNote")),
                 "publicSector": bool(job.get("publicSector")),
                 "tier": job.get("tier") or "",
+                "namedCountries": _named_countries(job, full or location),
                 "snippet": job.get("snippet") or "",
                 "salary": clean_salary(job.get("salary")),
                 "sources": _public_sources(job),

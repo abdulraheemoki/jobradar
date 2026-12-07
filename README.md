@@ -30,11 +30,16 @@ Remotive stays a directory link. It has an API, but it is a smaller remote board
 
 Company openings that are copied come from that employer’s public Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, Recruitee, or Personio board. Apply buttons open the original posting.
 
-| Secret | What it unlocks | Where to get a free key |
+| Secret | What it unlocks | Where to get a key |
 | --- | --- | --- |
-| `REED_API_KEY` | UK jobs from Reed | [Reed Jobseeker API](https://www.reed.co.uk/developers/jobseeker) |
+| `REED_API_KEY` | UK jobs from Reed, badged Trusted board. Anonymous advertisers and scam wording are dropped. | [Reed Jobseeker API](https://www.reed.co.uk/developers/jobseeker) |
+| `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` | UK jobs from Adzuna, badged Aggregator, verified advertiser. A named advertiser is required. | [Adzuna API signup](https://developer.adzuna.com/signup) |
+| `JOOBLE_API_KEY` | Jooble’s UK feed only. Same badge and filters as Adzuna. | [UK Jooble API](https://uk.jooble.org/api/about) |
+| `JOOBLE_API_KEY_AE`, `JOOBLE_API_KEY_SA`, `JOOBLE_API_KEY_QA`, `JOOBLE_API_KEY_KW`, `JOOBLE_API_KEY_NG` | The same Jooble feed for that country. | [UAE](https://ae.jooble.org/api/about), [Saudi Arabia](https://sa.jooble.org/api/about), [Qatar](https://qa.jooble.org/api/about), [Kuwait](https://kw.jooble.org/api/about), [Nigeria](https://ng.jooble.org/api/about) |
+| `JOOBLE_API_KEYS` | Optional JSON object, for example `{"gb":"...","ae":"...","sa":"...","qa":"...","kw":"...","ng":"..."}`, instead of the separate country secrets. | Same pages as above |
+| `CAREERJET_API_KEY` | Recognised, but listings are not stored. Careerjet’s publisher terms forbid an independent job database and each call needs the visitor’s IP. | [Careerjet publisher signup](https://www.careerjet.com/partners/register/as-publisher) |
 
-Add the secret under **Settings → Secrets and variables → Actions**, then run **Refresh and deploy**. Reed’s jobseeker key is free; the apply link goes back to Reed.
+Add each secret under **Settings → Secrets and variables → Actions**, then run **Refresh and deploy**. Until a secret is set, that feed adds nothing. Reed’s apply link goes back to Reed. Adzuna and Jooble links go back to their listings.
 
 Careerjet is not used: its publisher terms do not allow a separate job database. Find a job (DWP), Bayt, GulfTalent, Naukrigulf, Jobberman, and MyJobMag have no sanctioned feed for republishing, so they are links on the Country job boards page.
 

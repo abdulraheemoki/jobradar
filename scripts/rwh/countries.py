@@ -64,24 +64,31 @@ EXTRA_EMPLOYERS = [
     {"id": "clearbank", "name": "ClearBank", "provider": "ashby", "token": "clearbank", "url": "https://www.clear.bank/careers", "description": "UK clearing bank, including financial control and accounting roles."},
     {"id": "form3", "name": "Form3", "provider": "greenhouse", "token": "form3", "url": "https://www.form3.tech/careers", "description": "UK payments company."},
     {"id": "fairmoney", "name": "FairMoney", "provider": "workable", "token": "fairmoney", "url": "https://fairmoney.io/careers", "description": "Nigerian digital lender, with analytics and operations roles in Lagos."},
+    {"id": "delivery-hero", "name": "Delivery Hero", "provider": "smartrecruiters", "token": "deliveryhero", "url": "https://careers.deliveryhero.com/", "description": "Parent of Talabat. Public SmartRecruiters board, including Kuwait, Qatar, the UAE and Saudi Arabia."},
+    {"id": "tamara", "name": "Tamara", "provider": "greenhouse", "token": "tamara", "url": "https://www.tamara.co/", "description": "Gulf consumer-finance company, with roles in Riyadh and Dubai."},
+    {"id": "aldar", "name": "Aldar", "provider": "lever", "token": "aldar", "url": "https://www.aldar.com/careers", "description": "Abu Dhabi developer. Roles come from its Lever board."},
+    {"id": "legal-and-general", "name": "Legal & General", "provider": "smartrecruiters", "token": "legalandgeneral", "url": "https://www.legalandgeneral.com/careers/", "description": "UK insurer, including a graduate programme."},
+    {"id": "auto-trader", "name": "Auto Trader", "provider": "greenhouse", "token": "autotrader", "url": "https://www.autotrader.co.uk/jobs", "description": "UK marketplace. Roles come from its Greenhouse board."},
+    {"id": "palmpay", "name": "PalmPay", "provider": "smartrecruiters", "token": "palmpay", "url": "https://www.palmpay.com/", "description": "Nigerian payments company."},
+    {"id": "wise", "name": "Wise", "provider": "smartrecruiters", "token": "wise", "url": "https://wise.com/careers", "description": "UK payments company. The SmartRecruiters board, not the unrelated greenhouse slug."},
 ]
 
 # Boards without a feed we are allowed to copy. Shown as links only.
 COUNTRY_BOARDS = [
     {"name": "Reed", "url": "https://www.reed.co.uk/", "description": "Major UK job board. Live listings are copied when a Reed API key is set. Employers post the ads.", "place": "United Kingdom"},
-    {"name": "Adzuna", "url": "https://www.adzuna.co.uk/", "description": "UK job search. Not copied: it republishes ads from other sites.", "place": "United Kingdom"},
+    {"name": "Adzuna", "url": "https://www.adzuna.co.uk/", "description": "UK job search. Copied only with an Adzuna key, and only when the advertiser is named. Badged as an aggregator.", "place": "United Kingdom"},
     {"name": "Find a job", "url": "https://findajob.dwp.gov.uk/", "description": "UK government job search. No public feed for republishing listings was found.", "place": "United Kingdom"},
-    {"name": "Jooble UK", "url": "https://uk.jooble.org/", "description": "Job search that covers the UK. Not copied: it republishes ads from other sites.", "place": "United Kingdom"},
+    {"name": "Jooble UK", "url": "https://uk.jooble.org/", "description": "Copied only with that country's Jooble key, and only when the advertiser is named. Badged as an aggregator.", "place": "United Kingdom"},
     {"name": "Bayt", "url": "https://www.bayt.com/", "description": "Large Gulf job board. No sanctioned public jobs feed was found, so it stays a link.", "place": "Gulf"},
     {"name": "GulfTalent", "url": "https://www.gulftalent.com/", "description": "Gulf job board. No sanctioned public jobs feed was found.", "place": "Gulf"},
     {"name": "Naukrigulf", "url": "https://www.naukrigulf.com/", "description": "Gulf job board. No sanctioned public jobs feed was found.", "place": "Gulf"},
-    {"name": "Jooble UAE", "url": "https://ae.jooble.org/", "description": "Job search for the UAE. Not copied: it republishes ads from other sites.", "place": "United Arab Emirates"},
-    {"name": "Jooble Saudi Arabia", "url": "https://sa.jooble.org/", "description": "Job search for Saudi Arabia. Not copied: it republishes ads from other sites.", "place": "Saudi Arabia"},
-    {"name": "Jooble Qatar", "url": "https://qa.jooble.org/", "description": "Job search for Qatar. Not copied: it republishes ads from other sites.", "place": "Qatar"},
-    {"name": "Jooble Kuwait", "url": "https://kw.jooble.org/", "description": "Job search for Kuwait. Not copied: it republishes ads from other sites.", "place": "Kuwait"},
+    {"name": "Jooble UAE", "url": "https://ae.jooble.org/", "description": "Copied only with the UAE Jooble key, and only when the advertiser is named.", "place": "United Arab Emirates"},
+    {"name": "Jooble Saudi Arabia", "url": "https://sa.jooble.org/", "description": "Copied only with the Saudi Arabia Jooble key, and only when the advertiser is named.", "place": "Saudi Arabia"},
+    {"name": "Jooble Qatar", "url": "https://qa.jooble.org/", "description": "Copied only with the Qatar Jooble key, and only when the advertiser is named.", "place": "Qatar"},
+    {"name": "Jooble Kuwait", "url": "https://kw.jooble.org/", "description": "Copied only with the Kuwait Jooble key, and only when the advertiser is named.", "place": "Kuwait"},
     {"name": "Jobberman", "url": "https://www.jobberman.com/", "description": "Nigerian job board. No sanctioned public jobs feed was found.", "place": "Nigeria"},
     {"name": "MyJobMag", "url": "https://www.myjobmag.com/", "description": "Nigerian job board. No sanctioned public jobs feed was found.", "place": "Nigeria"},
-    {"name": "Jooble Nigeria", "url": "https://ng.jooble.org/", "description": "Job search for Nigeria. Not copied: it republishes ads from other sites.", "place": "Nigeria"},
+    {"name": "Jooble Nigeria", "url": "https://ng.jooble.org/", "description": "Copied only with the Nigeria Jooble key, and only when the advertiser is named.", "place": "Nigeria"},
 ]
 
 _YES = re.compile(
@@ -186,10 +193,25 @@ def _take(jobs: list[dict], limit: int) -> list[dict]:
 
 
 def select_company_feed(jobs: list[dict]) -> list[dict]:
-    """Audience roles come first. A short sample of other roles stays with them."""
-    remote = [job for job in jobs if job.get("workType") == "remote"]
-    local = [
-        job for job in jobs
-        if job.get("workType") in {"hybrid", "onsite"} and job.get("countries")
-    ]
-    return _take(remote, 20) + _take(local, 24)
+    """Keep a capped set of roles in each target country, then a short sample of the rest."""
+    target = set(COUNTRY_CODES)
+
+    def local_here(job: dict) -> bool:
+        return job.get("workType") in {"hybrid", "onsite"} and bool(set(job.get("countries") or []) & target)
+
+    here = [job for job in jobs if local_here(job)]
+    buckets = {code: [] for code in COUNTRY_CODES}
+    for job in here:
+        for code in job.get("countries") or []:
+            if code in buckets:
+                buckets[code].append(job)
+    chosen = []
+    seen = set()
+    for code in COUNTRY_CODES:
+        for job in _take(buckets[code], 25):
+            url = job.get("applyUrl")
+            if url and url not in seen:
+                seen.add(url)
+                chosen.append(job)
+    remote = [job for job in jobs if job.get("workType") == "remote" and job.get("applyUrl") not in seen]
+    return chosen + _take(remote, 12)

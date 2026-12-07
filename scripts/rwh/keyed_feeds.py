@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 from rwh.classify import classify, classify_level, clean_location, clean_salary, regions_from_text, snippet, to_iso
 from rwh.countries import COUNTRY_NAMES, annotate_job
+from rwh.credibility import agency_repost, scam_reason
 from rwh.http_client import PoliteClient
 
 # Deliberate searches for the focus professions. A generic "jobs" query
@@ -44,9 +45,48 @@ JOOBLE_SITES = {
 
 
 def fetch_keyed(client: PoliteClient) -> tuple[list[dict], list[dict]]:
-    """Reed only. Adzuna and Jooble republish other sites' ads and are not called."""
-    batch, item = fetch_reed(client)
-    return batch, [item]
+    """Reed, Adzuna and Jooble when a key is set. Careerjet is not stored."""
+    jobs: list[dict] = []
+    report: list[dict] = []
+    for fetcher in (fetch_reed, fetch_adzuna, fetch_jooble, fetch_careerjet):
+        batch, item = fetcher(client)
+        jobs.extend(batch)
+        report.append(item)
+    return jobs, report
+
+
+def fetch_careerjet(client: PoliteClient) -> tuple[list[dict], dict]:
+    """The publisher API forbids a stored job database and needs the visitor's IP.
+
+    The secret is recognised so a missing key is obvious in the build log.
+    Listings are never written into the site.
+    """
+    key = os.environ.get("CAREERJET_API_KEY", "").strip() or os.environ.get("CAREERJET_AFFID", "").strip()
+    item = _report(
+        "careerjet",
+        "Careerjet",
+        "https://www.careerjet.com/partners/api",
+        "Careerjet's publisher API is not copied into this site.",
+    )
+    item["status"] = "skipped"
+    item["jobCount"] = 0
+    if not key:
+        item["warning"] = "CAREERJET_API_KEY is not set. Listings would not be stored anyway: the publisher terms forbid an independent job database and each call needs the visitor's IP."
+    else:
+        item["warning"] = "CAREERJET_API_KEY is set, but listings are not stored. The publisher terms forbid an independent job database, and each call must use the visitor's own IP address."
+    return [], item
+
+
+def _keyed_ok(job: dict) -> bool:
+    """Drop anonymous advertisers, scam wording and agency-for-a-client reposts."""
+    if not job.get("applyUrl"):
+        return False
+    if scam_reason(job):
+        return False
+    job["agencyPost"] = agency_repost(job)
+    if job["agencyPost"]:
+        return False
+    return True
 
 
 def fetch_reed(client: PoliteClient) -> tuple[list[dict], dict]:
@@ -76,7 +116,7 @@ def fetch_reed(client: PoliteClient) -> tuple[list[dict], dict]:
             payload = json.loads(body)
             for row in payload.get("results") or []:
                 job = _reed_job(row)
-                if not job.get("applyUrl") or job["applyUrl"] in seen:
+                if not _keyed_ok(job) or job["applyUrl"] in seen:
                     continue
                 seen.add(job["applyUrl"])
                 found.append(job)
@@ -118,7 +158,7 @@ def fetch_adzuna(client: PoliteClient) -> tuple[list[dict], dict]:
             payload = json.loads(body)
             for row in payload.get("results") or []:
                 job = _adzuna_job(row)
-                if not job.get("applyUrl") or job["applyUrl"] in seen:
+                if not _keyed_ok(job) or job["applyUrl"] in seen:
                     continue
                 seen.add(job["applyUrl"])
                 found.append(job)
@@ -160,7 +200,7 @@ def fetch_jooble(client: PoliteClient) -> tuple[list[dict], dict]:
                 continue
             for row in payload.get("jobs") or []:
                 job = _jooble_job(row, code)
-                if not job.get("applyUrl") or job["applyUrl"] in seen:
+                if not _keyed_ok(job) or job["applyUrl"] in seen:
                     continue
                 seen.add(job["applyUrl"])
                 found.append(job)
